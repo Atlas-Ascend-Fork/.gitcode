@@ -34,6 +34,18 @@
 | 添加 PR 标签 | POST | `/api/v5/repos/{owner}/{repo}/pulls/{pr_number}/labels` |
 | 移除 PR 标签 | DELETE | `/api/v5/repos/{owner}/{repo}/pulls/{pr_number}/labels/{label}` |
 
+## 输出 `pipeline_failed`
+
+供后续步骤（如 `failure-analyze`）消费的 `ATOMGIT_OUTPUT` 变量：
+
+| 值 | 含义 |
+| --- | --- |
+| `false` | 无失败 Job（含 run 被取消但无失败）|
+| `true` | 存在失败 Job |
+| `preblocked` | 仅 `PreBuild_pipeline` 失败——触发入口拦截（权限拒绝 / PR 冲突），已在 PR 评论区提示用户 |
+
+> `preblocked`（v1.3.0）：这类失败发生在流水线执行前，不应计入门禁失败。下游 `failure-analyze` 收到该值会跳过分析，本脚本也**不翻转任何 `ci-pipeline-*` 标签**，保留 PR 最近一次合法触发的门禁终态。
+
 ## 打标签逻辑
 
 当 `apply_label` 为 `true` 且传入 `pr_number` 时，脚本在查询各任务执行结果后自动执行：
@@ -42,6 +54,8 @@
 2. 先移除 `ci-pipeline-passed` 和 `ci-pipeline-failed` 标签
 3. 若存在失败任务（状态为 FAILED/FAILURE）→ 打 `ci-pipeline-failed`
 4. 若不存在失败任务 → 打 `ci-pipeline-passed`
+
+**例外（v1.3.0）**：判定为 `preblocked`（仅 `PreBuild_pipeline` 失败）时**跳过打标签**——不写 `ci-pipeline-failed` 也不写 `ci-pipeline-passed`，保留 PR 最近一次合法触发终态（issue#534：无权限用户评论 `/compile` 不应重置已通过的 CI 门禁标签）。
 
 ## 使用示例
 

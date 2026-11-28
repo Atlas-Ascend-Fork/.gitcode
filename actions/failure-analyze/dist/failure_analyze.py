@@ -83,6 +83,9 @@ def main():
         return 0
 
     # ---- 1. 依据 query_pipeline 传递的变量判断 ----
+    if pipeline_failed == "preblocked":
+        print("前置拦截(仅 PreBuild_pipeline 失败: 权限拒绝/PR冲突), 已在 PR 评论区提示, 不发布失败分析报告")
+        return 0
     if pipeline_failed == "false":
         print("流水线成功(query_pipeline: pipeline_failed=false), 无需失败分析")
         enable_success_review = env("ENABLE_SUCCESS_REVIEW", "false").lower() in ("true", "1", "yes")

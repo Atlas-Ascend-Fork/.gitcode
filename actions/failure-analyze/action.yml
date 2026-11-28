@@ -1,6 +1,6 @@
 name: 'failure-analyze'
 author: 'CANN'
-version: '1.1.2'
+version: '1.2.0'
 description: '流水线失败时触发 Agent 分析失败原因(调用 agent-hub trigger 接口), 建议置于 Test_finish 的 query_pipeline 之后'
 inputs:
   owner:

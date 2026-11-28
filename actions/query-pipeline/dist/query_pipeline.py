@@ -165,6 +165,20 @@ def apply_label_by_jobs(owner, repo, pr_number, jobs, token):
     print()
 
 
+def is_preblocked_run(failed_jobs):
+    """前置拦截判定: 失败 Job 仅有 PreBuild_pipeline(pre-pipeline 步骤: 权限拒绝/PR冲突)。
+    这类失败发生在触发入口(流水线执行前), 已在 PR 评论区给用户提示, 不应计入门禁失败,
+    也不应翻转 ci-pipeline-* 标签(保留最近一次合法触发终态)。排除偶发环境(API限流等不 exit)。"""
+    if not failed_jobs:
+        return False
+    PREBUILD_NAMES = {"PreBuild_pipeline", "pre_pipeline"}
+    PREBUILD_IDENTS = {"JOB_pre_1", "job_pre_1"}
+    return all(
+        (j.get("name") in PREBUILD_NAMES) or (j.get("identifier") in PREBUILD_IDENTS)
+        for j in failed_jobs
+    )
+
+
 def ts_to_str(ts):
     if not ts or ts <= 0:
         return "N/A"
@@ -352,14 +366,18 @@ def main():
         print()
 
     # 输出 pipeline_failed 供后续步骤消费(如 failure-analyze):
-    #   true=存在失败 job; false=无失败; 未输出=本步骤自身异常
+    #   true=存在失败 job; false=无失败; preblocked=仅 PreBuild_pipeline 失败(权限拒绝/PR冲突, 触发入口拦截); 未输出=本步骤自身异常
+    preblocked = is_preblocked_run(failed_jobs)
     out_file = os.environ.get("ATOMGIT_OUTPUT")
     if out_file:
         with open(out_file, "a", encoding="utf-8") as f:
-            f.write("pipeline_failed=%s\n" % ("true" if failed_jobs else "false"))
+            f.write("pipeline_failed=%s\n" % ("preblocked" if preblocked else ("true" if failed_jobs else "false")))
 
     # 根据 PR 编号和任务执行结果打标签
-    if args.apply_label and args.pr_number:
+    # 前置拦截(权限拒绝/PR冲突): 不翻转 ci-pipeline-* 标签, 保留 PR 最近一次合法触发终态
+    if preblocked:
+        print("  前置拦截(仅 PreBuild_pipeline 失败: 权限拒绝/PR冲突), 跳过标签翻转, 保留最近一次合法门禁终态")
+    elif args.apply_label and args.pr_number:
         apply_label_by_jobs(args.owner, args.repo, args.pr_number, jobs, args.token)
 
 

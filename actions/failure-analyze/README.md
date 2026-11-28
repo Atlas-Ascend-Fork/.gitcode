@@ -9,10 +9,12 @@
 ```
 query_pipeline 步骤输出 pipeline_failed 变量
       │
-      ├─ "false" ──> 流水线成功, 跳过失败分析
-      │                └─ 开启 enable_success_review 时向 PR 写入 "/ai review force" 评论
-      ├─ "true"  ──> 存在失败 Job, 触发分析
-      └─ 缺失    ──> query_pipeline 自身异常(如 API 限流), 兜底触发
+      ├─ "false" ──────> 流水线成功, 跳过失败分析
+      │                   └─ 开启 enable_success_review 时向 PR 写入 "/ai review force" 评论
+      ├─ "preblocked" ─> 仅 PreBuild_pipeline 失败(权限拒绝/PR冲突, 触发入口拦截)
+      │                   └─ 已在 PR 评论区提示用户, 不发布失败分析报告
+      ├─ "true"  ──────> 存在失败 Job, 触发分析
+      └─ 缺失    ──────> query_pipeline 自身异常(如 API 限流), 兜底触发
                         │
                   POST agent-hub trigger
                   content = run 链接( Agent 侧技能自行拉取数据 )
@@ -25,6 +27,7 @@ query_pipeline 步骤输出 pipeline_failed 变量
 - **兜底**： query_pipeline 失败(变量缺失)恰是最需要分析的时刻，兜底触发
 - **异步**： trigger 后不等 Agent 结果，Test_finish 正常结束
 - **幂等约定**： content 携带 run_id，Agent 侧据此去重
+- **前置拦截免打扰（v1.2.0）**： `pipeline_failed=preblocked`（仅 PreBuild_pipeline 失败）时跳过——权限拒绝/PR冲突已在 PR 评论区提示，无需再发布失败分析报告（issue#534）
 
 ## 输入参数
 
@@ -35,7 +38,7 @@ query_pipeline 步骤输出 pipeline_failed 变量
 | `run_id` | 是 | 本次运行的 run_id |
 | `pr_number` | 否 | PR 编号（组装分析上下文） |
 | `enable` | 否 | 总开关，默认 `false`；设置为 `true` 后启用失败分析，建议接入 `vars.FAILURE_ANALYZE_ENABLE` |
-| `pipeline_failed` | 否 | query_pipeline 步骤输出：`false`=成功跳过；`true`=失败触发；**缺失=其自身异常，兜底触发** |
+| `pipeline_failed` | 否 | query_pipeline 步骤输出：`false`=成功跳过；`true`=失败触发；`preblocked`=仅 PreBuild_pipeline 失败(权限拒绝/PR冲突)，跳过不发布报告；**缺失=其自身异常，兜底触发** |
 | `session_id` | 是 | agent-hub 事件型 Session ID（预先创建，绑定失败分析 Agent） |
 | `event_key` | 否 | 事件 Key，需与 Session `trigger_config.event_key` 匹配，默认 `pipeline_failed` |
 | `enable_pr_comment` | 否 | **PR 评论回写开关**(默认 false)：true=要求 Agent 将分析结果回写到 PR 评论区；false=仅输出报告 |

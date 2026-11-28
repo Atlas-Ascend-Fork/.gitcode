@@ -11,6 +11,7 @@ jobs:
         name: query_pipeline
         identifier: query_pipeline
         uses: cann/.gitcode/actions/query-pipeline@master
+        if: ${{ always() }}
         with:
           owner: ${{ env.org_name }}
           repo: ${{ env.repo_name }}
