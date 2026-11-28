@@ -110,6 +110,7 @@ jobs:
           git_token: ${{ secrets.GIT_TOKEN }}
           pr_issue: ${{ vars.PR_ISSUE }}
           agent_hub_token: ${{ secrets.AGENT_HUB_TOKEN }}
+          pr_simt_cpp_api_check: ${{ vars.PR_SIMT_CPP_API_CHECK }}
       -
         name: gate_log_date
         identifier: gate_log_date

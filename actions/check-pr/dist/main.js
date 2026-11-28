@@ -45,6 +45,7 @@ async function run() {
         const prNumber = core.getInput("pr_number", { required: false }) || "";
         const gitToken = core.getInput("git_token", { required: false }) || "";
         const prIssue = core.getInput("pr_issue", { required: false }) || "";
+        const prSimtCppApiCheck = core.getInput("pr_simt_cpp_api_check", { required: false }) || "";
         const agentHubToken = core.getInput("agent_hub_token", { required: false }) || "";
         const agentHubUrl = core.getInput("agent_hub_url", { required: false })
             || "https://cannbot.hicann.cn/agent-hub";
@@ -69,6 +70,7 @@ async function run() {
             PR_NUMBER: prNumber,
             GIT_TOKEN: gitToken,
             PR_ISSUE: prIssue,
+            PR_SIMT_CPP_API_CHECK: prSimtCppApiCheck,
             AGENT_HUB_TOKEN: agentHubToken,
             AGENT_HUB_URL: agentHubUrl
         };

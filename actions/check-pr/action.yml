@@ -32,6 +32,10 @@ inputs:
     description: agent-hub服务地址，用于触发AI泄密扫描
     required: false
     default: 'https://cannbot.hicann.cn/agent-hub'
+  pr_simt_cpp_api_check:
+    description: 仓库配置变量，为true时开启SIMT C++ API新增使用拦截，未配置或false跳过
+    required: false
+    default: ''
 
 runs:
   using: 'node16'

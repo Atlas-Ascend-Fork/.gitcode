@@ -122,6 +122,15 @@ else
     LOG_HEAD "check linked issue not enabled for ${REPOSITORY_NAME} (PR_ISSUE=${PR_ISSUE:-unset}), skip"
 fi
 
+# SIMT C++ API 门禁：仓库配置变量 PR_SIMT_CPP_API_CHECK 为 true 时生效
+if [ "${PR_SIMT_CPP_API_CHECK}" = "true" ]; then
+    LOG_HEAD "Check newly added SIMT C++ API usage"
+    python3 ${SCRIPT_DIR}/check_simt_cpp_api.py ${WORKSPACE} ${REPOSITORY_NAME} ${GIT_TARGET_BRANCH}
+    DP_ASSERT_EQUAL "$?" "0" "Check ${REPOSITORY_NAME} newly added SIMT C++ API usage"
+else
+    LOG_HEAD "SIMT C++ API check not enabled for ${REPOSITORY_NAME} (PR_SIMT_CPP_API_CHECK=${PR_SIMT_CPP_API_CHECK:-unset}), skip"
+fi
+
 if [[ "${REPOSITORY_NAME}" == @(opbase|ops-nn|ops-cv|ops-math|ops-ras|ops-transformer|cannbot-skills) ]];then
     LOG_HEAD "**Review the PR for any secrets leak**"
     bash ${SCRIPT_DIR}/pr_secret_scan.sh "${REPOSITORY_NAME}" "${MERGE_ID:-${PR_NUMBER:-}}"
