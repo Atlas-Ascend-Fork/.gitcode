@@ -187,7 +187,7 @@ class PreCommitChecker(CodeCheckerBaseClass):
                     summary_lines.append("```")
                     summary_lines.append("</details>")
                 download_report_url = f"https://ascend-ci.obs.cn-north-4.myhuaweicloud.com/{self.org}/{self.repository_name}/ci/package/{self.pr_id}/pre-commit.txt"
-                summary_lines.append(f"\n> ⚠️ 完整 diff 信息请查看日志或 <a href={download_report_url}> pre-commit.txt </a> 产物")
+                summary_lines.append(f"\n> ⚠️ 完整 diff 信息请点击下载 <a href={download_report_url}>pre-commit.txt</a> 产物查看，可按此在本地完成修改")
             with open(summary_path, "a", encoding="utf-8") as f:
                 f.write("\n".join(summary_lines) + "\n")
 
