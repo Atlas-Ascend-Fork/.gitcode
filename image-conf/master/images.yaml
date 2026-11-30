@@ -1455,6 +1455,8 @@ repos:
     stages:
       Compile_Ascend_X86:
         ubuntu20.04:x86:boost_component_cann920_v2
+      API_Check:
+        ubuntu24.04_gcc15:x86:lv6
       Compile_Ascend_ARM:
         ubuntu20.04:arm:boost_component_cann920_v2
       UT_Test_910B_ARM:
@@ -1467,6 +1469,8 @@ repos:
         ubuntu20.04:x86:boost_component_cann920_v2
       Compile_Ascend_ARM:
         ubuntu20.04:arm:boost_component_cann920_v2
+      API_Check:
+        ubuntu24.04_gcc15:x86:lv6
       UT_Test:
         ubuntu20.04:arm:boost_component_cann920_v2
       PreSmoke:
@@ -1475,6 +1479,8 @@ repos:
     stages:
       Compile_Ascend_ARM:
         ubuntu24.04:arm:boost_component
+      API_Check:
+        ubuntu24.04_gcc15:x86:lv6
       UT_Test:
         ubuntu24.04:arm:boost_component
   catccos:
