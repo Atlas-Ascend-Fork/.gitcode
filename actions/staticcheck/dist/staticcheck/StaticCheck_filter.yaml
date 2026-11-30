@@ -8,3 +8,6 @@ StaticCheck:  #黑名单
     - docs/guide/
   oam-tools:
     - skills/
+  cannbot-skills:
+    - infra/docs-common-review/docs-skills-benchmark/
+    - ops/ascendc-docs-review/aclnn-api-docs-review/
