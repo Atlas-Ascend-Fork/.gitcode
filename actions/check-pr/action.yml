@@ -17,7 +17,7 @@ inputs:
     required: false
     default: ''
   git_token:
-    description: 私有仓库访问token，用于check_linked_issue查询PR关联issue
+    description: 私有仓库访问token，用于check_linked_issue查询PR关联issue、md双语检查文件评论（需具备PR评论写权限）
     required: false
     default: ''
   pr_issue:

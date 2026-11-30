@@ -1,7 +1,13 @@
 # -*- coding: utf-8 -*-
-"""检查 PR 中的修改文件是否缺少对应的中英文双语版本"""
+"""检查 PR 中的修改文件是否缺少对应的中英文双语版本。
+
+检查不拦截流水线：发现双语问题时退出码仍为 1（供调用方感知），
+同时将文件评论载荷写入 <workspace>/md_bilingual_check_result.json，
+由 post_pr_file_comments.py 以 PR 文件级评论方式提示。
+"""
 from __future__ import annotations
 import fnmatch
+import json
 import logging
 import sys
 from pathlib import Path
@@ -11,11 +17,17 @@ import yaml
 logging.basicConfig(
     level=logging.INFO,
     format="%(levelname)s | %(message)s",
-    stream=sys.stderr, 
+    stream=sys.stderr,
 )
 logger = logging.getLogger(__name__)
 
 ALL_ENGLISH_SKIP_EXCLUDED_REPOS = set()
+
+# 检查结果文件（文件评论载荷）：写在 workspace 下，由调用方发送到 PR
+RESULT_FILE_NAME = "md_bilingual_check_result.json"
+
+# 单次最多生成的文件评论条数，防止大 PR 评论刷屏
+MAX_FILE_COMMENTS = 50
 
 
 def is_english_md(file_path: str) -> bool:
@@ -40,9 +52,7 @@ def read_pr_file(pr_file: str) -> list[str]:
             if not line or line[0] not in ("A", "M", "U", "C", "R"):
                 continue
             parts = line.split("\t")
-            if line.startswith("D"):
-                continue
-            elif line.startswith("R"):
+            if line.startswith("R"):
                 if len(parts) >= 3:
                     file_path = parts[2].strip()
                 else:
@@ -144,9 +154,12 @@ def check_md_files(
     repo_md: list[str],
     workspace: Path,
     skip_english: bool = False,
-) -> list[str]:
-    """检查 MD 文件的双语配对完整性，返回缺失配对的文件列表"""
-    illegal: list[str] = []
+) -> list[dict]:
+    """检查 MD 文件的双语配对完整性，返回问题明细列表
+
+    每个元素形如 {"path": 被修改文件, "pair": 对应双语版本, "reasons": [问题描述]}
+    """
+    issues: dict[str, dict] = {}
     skipped_english = 0
 
     md_set = set(mdlist)
@@ -167,10 +180,6 @@ def check_md_files(
             logger.error("生成配对路径时发生异常: %s | 错误: %s", md, e)
             continue
 
-        if pair_full_path is None:
-            logger.warning("无法生成配对路径: %s", md)
-            continue
-
         try:
             pair_rel_str = str(pair_full_path.relative_to(workspace)).replace("\\", "/")
         except ValueError:
@@ -179,24 +188,57 @@ def check_md_files(
 
         logger.info("%s 对应的另一版本为 %s", md, pair_rel_str)
 
+        reasons = []
         if pair_rel_str not in md_set:
             logger.error("%s 被修改了，但 %s 未在本次 PR 中同步修改", md, pair_rel_str)
-            illegal.append(md)
+            reasons.append("`%s` 未在本次 PR 中同步修改" % pair_rel_str)
 
         if not pair_full_path.is_file():
             logger.warning("缺少双语配对文件: %s → %s", md, pair_rel_str)
-            if md not in illegal:  # 避免重复添加
-                illegal.append(md)
+            reasons.append("`%s` 在仓库中不存在" % pair_rel_str)
+
+        if reasons:
+            issues[md] = {"path": md, "pair": pair_rel_str, "reasons": reasons}
         else:
             logger.debug("配对检查通过: %s", md)
 
     if skipped_english:
         logger.info("按策略跳过 %d 个英文文档（en/ 或 *_en.md）", skipped_english)
-    return illegal
+    return list(issues.values())
+
+
+def build_comment_payloads(issues: list[dict], workspace: Path) -> list[dict]:
+    """将检查问题转换为 PR 文件级评论载荷 [{"path", "body"}]
+
+    评论挂在 PR 变更文件本身（post_pr_file_comments.py 以
+    position_type=binary 发送），不锚定具体代码行。
+    """
+    payloads: list[dict] = []
+    for issue in issues:
+        full_path = workspace / issue["path"]
+        if not full_path.is_file():
+            logger.error("文件不存在，无法生成文件评论: %s", issue["path"])
+            continue
+
+        body_lines = [
+            "**[md 双语检查]** 本 PR 修改了 `%s`，但未修改对应的中/英文文档：" % issue["path"],
+        ]
+        body_lines.extend("- %s" % reason for reason in issue["reasons"])
+        body_lines.append("")
+        body_lines.append(
+            "请同步修改对应的中/英文文档，如属误报请自行点击已解决。若应归属于豁免检查的文件，"
+            "请联系doc sig将该文件添加至白名单。")
+        payloads.append({"path": issue["path"], "body": "\n".join(body_lines)})
+
+    if len(payloads) > MAX_FILE_COMMENTS:
+        logger.warning("双语问题文件较多（%d 个），仅生成前 %d 条文件评论，其余见流水线日志",
+                        len(payloads), MAX_FILE_COMMENTS)
+        payloads = payloads[:MAX_FILE_COMMENTS]
+    return payloads
 
 
 def main(repo: str, branch: str, md_yaml: str, pr_file: str, workspace: str) -> int:
-    """主入口函数，返回退出码"""
+    """主入口函数，返回退出码（1 表示存在双语问题，载荷已写入结果文件）"""
     ws = Path(workspace)
     if not ws.is_dir():
         logger.error("WORKSPACE 目录不存在: %s", workspace)
@@ -212,10 +254,24 @@ def main(repo: str, branch: str, md_yaml: str, pr_file: str, workspace: str) -> 
 
     repo_md_paths = read_yaml(md_yaml, repo, branch)
 
-    illegal_list = check_md_files(md_list, repo_md_paths, ws, skip_english)
+    issues = check_md_files(md_list, repo_md_paths, ws, skip_english)
 
-    if illegal_list:
-        logger.error("双语配对修改检查失败，共 %d 个文件缺失对应版本", len(illegal_list))
+    # 检查结果（文件评论载荷）始终写入 workspace：检查失败时由调用方
+    # check_pr.sh 交给 post_pr_file_comments.py 发送到 PR（不再拦截流水线）
+    payloads = build_comment_payloads(issues, ws)
+    result_file = ws / RESULT_FILE_NAME
+    try:
+        with open(result_file, "w", encoding="utf-8") as f:
+            json.dump({"repo": repo, "branch": branch,
+                       "issues": issues, "comments": payloads},
+                      f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        logger.error("写入检查结果文件失败: %s | %s", result_file, e)
+
+    if issues:
+        logger.error("双语配对修改检查失败，共 %d 个文件缺失对应版本；"
+                     "文件评论载荷已写入 %s，由调用方发送到 PR（检查不再拦截流水线）",
+                     len(issues), result_file)
         return 1
 
     logger.info("✅ 所有 %d 个 MD 文件双语配对检查通过", len(md_list))

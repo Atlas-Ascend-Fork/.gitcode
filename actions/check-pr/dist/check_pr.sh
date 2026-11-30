@@ -97,7 +97,24 @@ fi
 if [ "${run_md_check}" = "true" ];then
     echo "check md files"
     python3  ${SCRIPT_DIR}/check_md_files.py ${REPOSITORY_NAME} ${GIT_TARGET_BRANCH} ${SCRIPT_DIR}/repo_md_files.yaml ${WORKSPACE}/pr_filelist_mod.txt ${WORKSPACE}
-    DP_ASSERT_EQUAL "$?" "0" "Check ${REPOSITORY_NAME} md files " "true"
+    md_check_rc=$?
+    if [ "${md_check_rc}" != "0" ];then
+        # 双语翻译问题不再拦截流水线
+        LOG_ERROR "Check ${REPOSITORY_NAME} md files is failed. (bilingual issues found, commenting on PR instead of blocking)"
+        MD_RESULT_FILE="${WORKSPACE}/md_bilingual_check_result.json"
+        MD_PR_NUMBER="${MERGE_ID:-${PR_NUMBER:-}}"
+        if [ -s "${MD_RESULT_FILE}" ] && [ -n "${MD_PR_NUMBER}" ];then
+            PR_OWNER=$(git -C ${WORKSPACE} remote get-url origin | sed -E 's#.*gitcode\.com[/:]([^/]+)/.*#\1#')
+            python3 ${SCRIPT_DIR}/post_pr_file_comments.py "${PR_OWNER}" "${REPOSITORY_NAME}" "${MD_PR_NUMBER}" "${MD_RESULT_FILE}"
+            if [ "$?" != "0" ];then
+                LOG_ERROR "post md bilingual file comments failed, continue (non-blocking)"
+            fi
+        else
+            LOG_ERROR "no result file(${MD_RESULT_FILE}) or PR number(${MD_PR_NUMBER}), skip commenting, continue (non-blocking)"
+        fi
+    else
+        LOG_INFO "Check ${REPOSITORY_NAME} md files is success."
+    fi
 fi
 
 # OSS 开源依赖门禁：对 oss-dep/oss_dep_security_gate_master.json 涉及的所有
