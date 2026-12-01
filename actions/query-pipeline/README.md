@@ -53,7 +53,7 @@
 
 1. 统计所有任务的执行状态
 2. 从 `api-check` 任务日志中读取 `API_CHECK_LEVEL=<level>` 标记
-3. 先移除旧 `ci-pipeline-*` 标签，并逐个移除 `api-check-pass`、`api-check-failed` 及旧 `api-check-success` 标签
+3. 先移除旧 `ci-pipeline-*` 标签，并逐个移除 `api-check-pass`、`api-check-failed` 标签
 4. 若存在失败任务（状态为 FAILED/FAILURE）→ 打 `ci-pipeline-failed`；否则打 `ci-pipeline-passed`
 5. `api-check` 任务成功且日志级别为 `warn` → 打 `api-check-failed`；为 `info` → 打 `api-check-pass`；`error`、日志缺失或任务未成功时不打 API 标签
 
@@ -61,7 +61,7 @@
 
 **API 检查标签（v1.4.0）**：`api-check` 在日志中输出 `API_CHECK_LEVEL=warn|info|error`。`query-pipeline` 仅在该任务成功时读取日志并添加 `api-check-failed` 或 `api-check-pass`；任务失败、跳过或日志不可用时保持无 API 标签，避免误报。
 
-> `api-check-pass`、`api-check-failed` 需要提前在目标仓库创建；旧 `api-check-success` 会被自动清理，不再写入。
+> `api-check-pass`、`api-check-failed` 需要提前在目标仓库创建。
 
 ## 使用示例
 

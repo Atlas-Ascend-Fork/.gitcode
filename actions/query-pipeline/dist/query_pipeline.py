@@ -37,7 +37,6 @@ LABEL_FAIL = "ci-pipeline-failed"
 LABEL_RUNNING = "ci-pipeline-running"
 LABEL_API_PASS = "api-check-pass"
 LABEL_API_FAILED = "api-check-failed"
-LABEL_API_LEGACY_SUCCESS = "api-check-success"
 SUCCESS_STATUSES = {"COMPLETED", "SUCCEEDED", "SUCCESS"}
 API_CHECK_LEVEL_RE = re.compile(r"API_CHECK_LEVEL=(error|warn|info)", re.IGNORECASE)
 
@@ -237,7 +236,7 @@ def apply_label_by_jobs(owner, repo, pr_number, jobs, token, run_id):
     api_level = read_api_check_level(owner, repo, run_id, jobs, token)
     # 批量移除旧 CI 标签，API 标签逐个移除以兼容标签不存在的情况
     remove_pr_labels_batch(owner, repo, pr_number, [LABEL_PASS, LABEL_FAIL, LABEL_RUNNING], token)
-    for label in (LABEL_API_PASS, LABEL_API_FAILED, LABEL_API_LEGACY_SUCCESS):
+    for label in (LABEL_API_PASS, LABEL_API_FAILED):
         remove_pr_label(owner, repo, pr_number, label, token)
     if non_success_jobs:
         print(f"  非成功任务数: {len(non_success_jobs)} (失败: {len(failed_jobs)})")

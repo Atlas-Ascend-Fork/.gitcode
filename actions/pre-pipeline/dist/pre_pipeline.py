@@ -20,7 +20,6 @@ LABEL_PASS = "ci-pipeline-passed"
 LABEL_FAIL = "ci-pipeline-failed"
 LABEL_API_PASS = "api-check-pass"
 LABEL_API_FAILED = "api-check-failed"
-LABEL_API_LEGACY_SUCCESS = "api-check-success"
 
 
 def api_request(url, token, method="GET", data=None):
@@ -233,7 +232,7 @@ def main():
 
     # 批量移除旧 CI 标签，API 标签逐个移除以兼容标签不存在的情况
     remove_pr_labels_batch(args.owner, args.repo, args.pr_number, [LABEL_PASS, LABEL_FAIL], args.token)
-    for label in (LABEL_API_PASS, LABEL_API_FAILED, LABEL_API_LEGACY_SUCCESS):
+    for label in (LABEL_API_PASS, LABEL_API_FAILED):
         remove_pr_label(args.owner, args.repo, args.pr_number, label, args.token)
     add_pr_label(args.owner, args.repo, args.pr_number, LABEL_RUNNING, args.token)
     print()

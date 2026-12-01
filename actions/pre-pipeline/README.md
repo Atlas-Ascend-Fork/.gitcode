@@ -1,6 +1,6 @@
 # pre-pipeline
 
-流水线最前置检查插件: ① 传入 `pr_number` 时检测 **PR 冲突状态**(冲突 PR 的 `merge_commit_sha` 不存在, 后续 Checkout 必失败, 故必须在最早阶段拦截); ② 给 PR 打上 `ci-pipeline-running` 标签，并移除 `ci-pipeline-passed`/`ci-pipeline-failed` 及上一轮 `api-check-pass`/`api-check-failed`（并清理旧 `api-check-success`） 标签; ③ 传入 `run_url` 时在 PR 评论区发布流水线链接评论; ④ 传入 `actor` 时检查触发者权限(`target_repo` 可指定, 默认取 `owner/repo`), 失败则发布「CI 流水线启动失败」评论并以退出码 1 终止。
+流水线最前置检查插件: ① 传入 `pr_number` 时检测 **PR 冲突状态**(冲突 PR 的 `merge_commit_sha` 不存在, 后续 Checkout 必失败, 故必须在最早阶段拦截); ② 给 PR 打上 `ci-pipeline-running` 标签，并移除 `ci-pipeline-passed`/`ci-pipeline-failed` 及上一轮 `api-check-pass`/`api-check-failed` 标签; ③ 传入 `run_url` 时在 PR 评论区发布流水线链接评论; ④ 传入 `actor` 时检查触发者权限(`target_repo` 可指定, 默认取 `owner/repo`), 失败则发布「CI 流水线启动失败」评论并以退出码 1 终止。
 
 ## 输入参数
 
