@@ -18,6 +18,8 @@ LABEL_RUNNING = "ci-pipeline-running"
 TRUSTED_ROLES = ("维护者",)
 LABEL_PASS = "ci-pipeline-passed"
 LABEL_FAIL = "ci-pipeline-failed"
+LABEL_API_SUCCESS = "api-check-success"
+LABEL_API_FAILED = "api-check-failed"
 
 
 def api_request(url, token, method="GET", data=None):
@@ -228,8 +230,14 @@ def main():
         print("未传入 run_url，跳过流水线链接评论")
     print()
 
-    # 一次批量移除旧 CI 标签
-    remove_pr_labels_batch(args.owner, args.repo, args.pr_number, [LABEL_PASS, LABEL_FAIL], args.token)
+    # 一次批量移除旧 CI 标签和上一轮 API 检查标签
+    remove_pr_labels_batch(
+        args.owner,
+        args.repo,
+        args.pr_number,
+        [LABEL_PASS, LABEL_FAIL, LABEL_API_SUCCESS, LABEL_API_FAILED],
+        args.token,
+    )
     add_pr_label(args.owner, args.repo, args.pr_number, LABEL_RUNNING, args.token)
     print()
 
