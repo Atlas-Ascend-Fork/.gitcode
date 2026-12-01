@@ -2,6 +2,7 @@
 """GitCode API 查询流水线执行情况"""
 
 import argparse
+import io
 import json
 import os
 import re
@@ -9,6 +10,7 @@ import sys
 import time
 import urllib.request
 import urllib.error
+import zipfile
 
 API_BASE = "https://api.gitcode.com"
 PR_LABELS_URL = "https://api.gitcode.com/api/v5/repos/{0}/{1}/pulls/{2}/labels"
@@ -33,6 +35,11 @@ FAILED_STATUSES = {"FAILED", "FAILURE"}
 LABEL_PASS = "ci-pipeline-passed"
 LABEL_FAIL = "ci-pipeline-failed"
 LABEL_RUNNING = "ci-pipeline-running"
+LABEL_API_PASS = "api-check-pass"
+LABEL_API_FAILED = "api-check-failed"
+LABEL_API_LEGACY_SUCCESS = "api-check-success"
+SUCCESS_STATUSES = {"COMPLETED", "SUCCEEDED", "SUCCESS"}
+API_CHECK_LEVEL_RE = re.compile(r"API_CHECK_LEVEL=(error|warn|info)", re.IGNORECASE)
 
 
 def api_get(url, token):
@@ -138,19 +145,100 @@ def remove_pr_labels_batch(owner, repo, pr_number, labels, token, max_retries=1)
     return False
 
 
-def apply_label_by_jobs(owner, repo, pr_number, jobs, token):
+def download_job_log(owner, repo, run_id, job_id, token):
+    """下载单个 Job 日志，返回 zip/text bytes；失败返回 None。"""
+    url = f"{API_BASE}/api/v8/repos/{owner}/{repo}/actions/runs/{run_id}/jobs/{job_id}/download_log"
+    req = urllib.request.Request(url)
+    req.add_header("Authorization", f"Bearer {token}")
+    opener = urllib.request.build_opener(urllib.request.HTTPRedirectHandler)
+    try:
+        with opener.open(req, timeout=60) as resp:
+            return resp.read()
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            print(f"  api-check 日志下载失败: HTTP {e.code}")
+        return None
+    except urllib.error.URLError as e:
+        print(f"  api-check 日志下载失败: {e.reason}")
+        return None
+
+
+def extract_log_text(log_bytes):
+    """兼容 zip 和纯文本日志。"""
+    if not log_bytes:
+        return ""
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(log_bytes))
+    except zipfile.BadZipFile:
+        return log_bytes.decode("utf-8", errors="replace")
+    parts = []
+    for name in sorted(zf.namelist()):
+        if name.endswith("/"):
+            continue
+        try:
+            parts.append(zf.read(name).decode("utf-8", errors="replace"))
+        except Exception:
+            continue
+    return "\n".join(parts)
+
+
+def find_api_check_jobs(jobs):
+    """查找 api-check 任务，兼容 api_check/api-check/JOB_api_check 等 identifier。"""
+    matched = []
+    for job in jobs:
+        ident = str(job.get("identifier", "")).lower()
+        name = str(job.get("name", "")).lower()
+        if "api_check" in ident or "api-check" in ident or "api_check" in name or "api-check" in name:
+            matched.append(job)
+    return matched
+
+
+def read_api_check_level(owner, repo, run_id, jobs, token):
+    """从 api-check 任务日志中的标记读取有效级别；任务失败/日志缺失时返回空。"""
+    api_jobs = find_api_check_jobs(jobs)
+    if not api_jobs:
+        print("  未找到 api-check 任务，跳过 API 标签")
+        return ""
+    if any(j.get("status") not in SUCCESS_STATUSES for j in api_jobs):
+        print("  api-check 任务未成功，跳过 API 标签")
+        return ""
+
+    levels = []
+    for job in api_jobs:
+        job_id = job.get("id")
+        if not job_id:
+            continue
+        log_bytes = download_job_log(owner, repo, run_id, job_id, token)
+        text = extract_log_text(log_bytes)
+        matches = API_CHECK_LEVEL_RE.findall(text)
+        if matches:
+            levels.append(matches[-1].lower())
+    if not levels or any(level not in ("error", "warn", "info") for level in levels):
+        print("  api-check 日志中未找到有效级别，跳过 API 标签")
+        return ""
+    if "warn" in levels:
+        return "warn"
+    if "error" in levels:
+        return "error"
+    return "info"
+
+
+def apply_label_by_jobs(owner, repo, pr_number, jobs, token, run_id):
     if not pr_number:
         return
     print(f"\n{'=' * 70}")
     print("  根据任务执行结果打标签")
     print(f"{'=' * 70}")
     print(f"  PR: #{pr_number}  任务总数: {len(jobs)}")
-    success_statuses = {"COMPLETED", "SUCCEEDED", "SUCCESS"}
+    success_statuses = SUCCESS_STATUSES
     neutral_statuses = {"SKIPPED", "IGNORED"}  # INIT(未执行)不算跳过, 有 INIT 即非成功
     failed_jobs = [j for j in jobs if j.get("status") in FAILED_STATUSES]
     non_success_jobs = [j for j in jobs if j.get("status") not in success_statuses and j.get("status") not in neutral_statuses]
-    # 一次批量移除全部旧 CI 标签
+    api_level = read_api_check_level(owner, repo, run_id, jobs, token)
+    # 批量移除旧 CI 标签，API 标签逐个移除以兼容标签不存在的情况
     remove_pr_labels_batch(owner, repo, pr_number, [LABEL_PASS, LABEL_FAIL, LABEL_RUNNING], token)
+    for label in (LABEL_API_PASS, LABEL_API_FAILED, LABEL_API_LEGACY_SUCCESS):
+        remove_pr_label(owner, repo, pr_number, label, token)
     if non_success_jobs:
         print(f"  非成功任务数: {len(non_success_jobs)} (失败: {len(failed_jobs)})")
         for j in non_success_jobs:
@@ -162,6 +250,12 @@ def apply_label_by_jobs(owner, repo, pr_number, jobs, token):
             print(f"  跳过/忽略的任务数: {len(skipped)} (不影响标签)")
         print(f"  全部任务成功")
         add_pr_label(owner, repo, pr_number, LABEL_PASS, token)
+    if api_level == "warn":
+        add_pr_label(owner, repo, pr_number, LABEL_API_FAILED, token)
+    elif api_level == "info":
+        add_pr_label(owner, repo, pr_number, LABEL_API_PASS, token)
+    else:
+        print("  api-check 无成功级别，不添加 API 标签")
     print()
 
 
@@ -378,7 +472,7 @@ def main():
     if preblocked:
         print("  前置拦截(仅 PreBuild_pipeline 失败: 权限拒绝/PR冲突), 跳过标签翻转, 保留最近一次合法门禁终态")
     elif args.apply_label and args.pr_number:
-        apply_label_by_jobs(args.owner, args.repo, args.pr_number, jobs, args.token)
+        apply_label_by_jobs(args.owner, args.repo, args.pr_number, jobs, args.token, args.run_id)
 
 
 if __name__ == "__main__":

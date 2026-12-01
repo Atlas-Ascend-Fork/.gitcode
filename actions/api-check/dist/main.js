@@ -47,12 +47,9 @@ async function run() {
         const workspace = core.getInput("workspace");
         const sourceBranch = core.getInput("source_branch");
         const targetBranch = core.getInput("target_branch");
-        const token = core.getInput("token") || process.env.GIT_TOKEN || "";
-        const applyLabel = core.getInput("apply_label") || process.env.APPLY_LABEL || "false";
         core.info(`[入参打印] mode=${mode}, org_name=${orgName}`);
         core.info(`repo_name=${repoName}, merge_id=${mergeId}`);
         core.info(`workspace=${workspace}, source_branch=${sourceBranch}, target_branch=${targetBranch}`);
-        core.info(`apply_label=${applyLabel}, token=${token ? "***" : "(empty)"}`);
         // 2. 按 mode 动态校验依赖参数
         if (mode === "compile") {
             const missList = [];
@@ -99,9 +96,7 @@ async function run() {
             MERGE_ID: mergeId,
             WORKSPACE: workspace,
             SOURCE_BRANCH: sourceBranch,
-            TARGET_BRANCH: targetBranch,
-            GIT_TOKEN: token,
-            APPLY_LABEL: applyLabel
+            TARGET_BRANCH: targetBranch
         };
         // 5. 按 mode 执行脚本
         if (mode === "compile") {

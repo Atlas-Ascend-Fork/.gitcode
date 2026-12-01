@@ -1,7 +1,7 @@
 name: 'query-pipeline'
 author: 'CANN'
-version: '1.3.0'
-description: '查询 GitCode 流水线执行情况，展示运行详情和各 Job 结果，并根据执行结果给 PR 打标签'
+version: '1.4.0'
+description: '查询 GitCode 流水线执行情况，展示运行详情和各 Job 结果，并根据执行结果给 PR 打 ci/API 检查标签'
 inputs:
   owner:
     description: '仓库所属组织/用户'
@@ -23,7 +23,7 @@ inputs:
     required: false
     default: 'false'
   pr_number:
-    description: 'PR 编号，需配合 apply_label 使用，根据任务执行结果打标签（ci-pipeline-passed/ci-pipeline-failed）'
+    description: 'PR 编号，需配合 apply_label 使用，根据任务执行结果打标签（ci-pipeline-passed/ci-pipeline-failed、api-check-pass/api-check-failed）'
     required: false
   apply_label:
     description: '是否根据任务执行结果打标签，需同时传入 pr_number'

@@ -7,7 +7,7 @@
 - 查询流水线整体状态（workflow 名称、分支、PR、触发者、运行时间）
 - 列出所有 Job 的执行结果（名称、状态、耗时）
 - 列出失败的 Job 供进一步排查
-- 根据 PR 编号和任务执行结果自动打标签（无失败任务打 `ci-pipeline-passed`，有失败任务打 `ci-pipeline-failed`）
+- 根据 PR 编号和任务执行结果自动打标签（流水线门禁打 `ci-pipeline-passed` / `ci-pipeline-failed`；API 检查打 `api-check-pass` / `api-check-failed`）
 
 ## 输入参数
 
@@ -30,6 +30,7 @@
 | --- | --- | --- |
 | 获取流水线运行详情 | GET | `/api/v8/repos/{owner}/{repo}/actions/runs/{run_id}` |
 | 获取 Job 列表 | GET | `/api/v8/repos/{owner}/{repo}/actions/runs/{run_id}/jobs` |
+| 下载 Job 日志 | GET | `/api/v8/repos/{owner}/{repo}/actions/runs/{run_id}/jobs/{job_id}/download_log` |
 | 获取 PR 标签列表 | GET | `/api/v5/repos/{owner}/{repo}/pulls/{pr_number}/labels` |
 | 添加 PR 标签 | POST | `/api/v5/repos/{owner}/{repo}/pulls/{pr_number}/labels` |
 | 移除 PR 标签 | DELETE | `/api/v5/repos/{owner}/{repo}/pulls/{pr_number}/labels/{label}` |
@@ -51,11 +52,16 @@
 当 `apply_label` 为 `true` 且传入 `pr_number` 时，脚本在查询各任务执行结果后自动执行：
 
 1. 统计所有任务的执行状态
-2. 先移除 `ci-pipeline-passed` 和 `ci-pipeline-failed` 标签
-3. 若存在失败任务（状态为 FAILED/FAILURE）→ 打 `ci-pipeline-failed`
-4. 若不存在失败任务 → 打 `ci-pipeline-passed`
+2. 从 `api-check` 任务日志中读取 `API_CHECK_LEVEL=<level>` 标记
+3. 先移除旧 `ci-pipeline-*` 标签，并逐个移除 `api-check-pass`、`api-check-failed` 及旧 `api-check-success` 标签
+4. 若存在失败任务（状态为 FAILED/FAILURE）→ 打 `ci-pipeline-failed`；否则打 `ci-pipeline-passed`
+5. `api-check` 任务成功且日志级别为 `warn` → 打 `api-check-failed`；为 `info` → 打 `api-check-pass`；`error`、日志缺失或任务未成功时不打 API 标签
 
 **例外（v1.3.0）**：判定为 `preblocked`（仅 `PreBuild_pipeline` 失败）时**跳过打标签**——不写 `ci-pipeline-failed` 也不写 `ci-pipeline-passed`，保留 PR 最近一次合法触发终态（issue#534：无权限用户评论 `/compile` 不应重置已通过的 CI 门禁标签）。
+
+**API 检查标签（v1.4.0）**：`api-check` 在日志中输出 `API_CHECK_LEVEL=warn|info|error`。`query-pipeline` 仅在该任务成功时读取日志并添加 `api-check-failed` 或 `api-check-pass`；任务失败、跳过或日志不可用时保持无 API 标签，避免误报。
+
+> `api-check-pass`、`api-check-failed` 需要提前在目标仓库创建；旧 `api-check-success` 会被自动清理，不再写入。
 
 ## 使用示例
 

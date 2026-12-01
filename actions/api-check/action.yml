@@ -24,14 +24,6 @@ inputs:
   target_branch:
     description: PR目标分支，compile模式必填
     required: false
-  token:
-    description: GitCode 个人访问令牌，check 模式打标签时必填
-    required: false
-    default: ''
-  apply_label:
-    description: 是否根据 check 模式结果更新 api-check-success/api-check-failed 标签
-    required: false
-    default: 'false'
 outputs:
   level:
     description: 有效校验级别，已包含确定性违例强制拦截的结果：error/warn/info
@@ -39,8 +31,6 @@ outputs:
     description: 服务端原始 data.level：error/warn/info，缺失时为空
   status:
     description: 校验结果：pass/fail
-  label:
-    description: 应添加的 api-check 标签：api-check-failed/api-check-success，无需添加时为空
 
 
 runs:

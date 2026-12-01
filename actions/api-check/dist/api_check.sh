@@ -12,8 +12,6 @@ cat <<'EOF' > /tmp/get_result.py
 import json
 import os
 import sys
-import urllib.error
-import urllib.request
 
 with open('/tmp/api_check_output.txt', 'r') as file:
     out_result = json.load(file)
@@ -69,72 +67,7 @@ block_violations = block_category_violations(all_messages or (data or {}).get('m
 if block_violations:
     status, status_icon, current_level = "fail", "❌", "error"
 
-LABEL_SUCCESS = "api-check-success"
-LABEL_FAILED = "api-check-failed"
-PR_LABELS_URL = "https://api.gitcode.com/api/v5/repos/{0}/{1}/pulls/{2}/labels"
-GIT_TOKEN = os.environ.get("GIT_TOKEN", "").strip()
-APPLY_LABEL = os.environ.get("APPLY_LABEL", "").strip().lower() in ("true", "1", "yes")
-
-
-def api_request(url, method="GET", data=None):
-    req = urllib.request.Request(url, method=method)
-    req.add_header("Authorization", f"Bearer {GIT_TOKEN}")
-    req.add_header("Content-Type", "application/json;charset=UTF-8")
-    if data is not None:
-        req.data = json.dumps(data).encode("utf-8")
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            body = resp.read().decode("utf-8")
-            try:
-                parsed = json.loads(body) if body else None
-            except json.JSONDecodeError:
-                parsed = body
-            return resp.status, parsed
-    except urllib.error.HTTPError as e:
-        return e.code, e.read().decode("utf-8", errors="replace")
-    except urllib.error.URLError as e:
-        return -1, str(e.reason)
-
-
-def add_pr_label(owner, repo, pr_number, label):
-    url = f"{PR_LABELS_URL.format(owner, repo, pr_number)}?access_token={GIT_TOKEN}"
-    status, body = api_request(url, "POST", [label])
-    if status in (200, 201, 204):
-        print(f"已添加 PR 标签 [{label}]")
-        return True
-    print(f"WARNING: 添加标签 [{label}] 失败: HTTP {status}, {body}")
-    return False
-
-
-def remove_pr_label(owner, repo, pr_number, label):
-    url = f"{PR_LABELS_URL.format(owner, repo, pr_number)}/{label}?access_token={GIT_TOKEN}"
-    status, body = api_request(url, "DELETE")
-    if status in (200, 204, 404):
-        return True
-    print(f"WARNING: 移除标签 [{label}] 失败: HTTP {status}, {body}")
-    return False
-
-
-def update_api_check_label(owner, repo, pr_number, level, original_level):
-    if level == "warn":
-        desired = LABEL_FAILED
-    elif level == "info" and original_level == "info":
-        desired = LABEL_SUCCESS
-    else:
-        desired = ""
-
-    if not APPLY_LABEL:
-        print("APPLY_LABEL 未开启，跳过 api-check 标签")
-        return desired
-    if not all([owner, repo, pr_number, GIT_TOKEN]):
-        print("WARNING: 缺少 owner/repo/PR/token，跳过 api-check 标签")
-        return desired
-
-    for label in (LABEL_SUCCESS, LABEL_FAILED):
-        remove_pr_label(owner, repo, pr_number, label)
-    if desired:
-        add_pr_label(owner, repo, pr_number, desired)
-    return desired
+print(f"API_CHECK_LEVEL={current_level}")
 
 
 def write_step_output(**values):
@@ -194,22 +127,10 @@ if summary_path and status == "fail":
     with open(summary_path, "a", encoding="utf-8") as f:
         f.write("\n".join(summary_lines) + "\n")
 
-try:
-    api_label = update_api_check_label(
-        os.environ.get("org_name", ""),
-        os.environ.get("repo_name", ""),
-        os.environ.get("MERGE_ID", ""),
-        current_level,
-        raw_level,
-    )
-except Exception as exc:
-    print(f"WARNING: 更新 api-check 标签异常: {exc}")
-    api_label = ""
 write_step_output(
     level=current_level,
     data_level=raw_level,
     status=status,
-    label=api_label,
 )
 
 # error -> 失败退出(非零), warn/info -> 成功退出(0)
