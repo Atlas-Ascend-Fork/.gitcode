@@ -1,4 +1,7 @@
 ﻿{
+  "common_url": [
+    "https://cann-3rd.obs.cn-north-4.myhuaweicloud.com"
+  ],
   "runtime": {
     "branch": "master",
     "CANN_CMAKE_TAG": "master-059",

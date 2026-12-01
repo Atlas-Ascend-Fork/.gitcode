@@ -6,7 +6,8 @@ CANN PR 门禁检测：开源依赖与 URL 白名单检查。
 oss-dep/oss_dep_security_gate_master.json，存于本 action 的 oss-dep/ 目录），
 由 sbom 扫描工程对各仓扫描生成，
 每仓 key 结构：branch / CANN_CMAKE_TAG / url / opensource_c /
-opensource_py / opensource_js。
+opensource_py / opensource_js；顶层可选 common_url 字段为公共 URL 白名单
+（公共白名单网址或网址前缀），对各受控仓统一叠加生效，命中即放行。
 
 检测逻辑：
 1. 获取开发者提交的代码 patch（优先读取 get-pr 产出的 update_file_detail.txt，
@@ -24,11 +25,12 @@ opensource_py / opensource_js。
    管控，门禁通过；门禁基线的 branch 字段须与 PR 目标分支一致（缺失视为
    不一致）才触发门禁检查，否则不触发、门禁通过。
 3. 代码仓受控时：
-   (1) url 白名单：新增 URL 必须在 url 属性内（完全匹配或带边界字符的
-       前缀匹配）。URL 不在 url 白名单内时，若能识别为 Python/NodeJS
-       依赖组件 URL（pypi 项目页、whl/tgz 制品、npm registry 制品等），
-       且组件版本仍满足 opensource_py / opensource_js 的版本约束，
-       依然准许合入（宽范围版本放行）。
+    (1) url 白名单：新增 URL 必须在 url 属性内（完全匹配或带边界字符的
+        前缀匹配），或命中门禁文件顶层 common_url 公共白名单（公共白名单
+        网址或网址前缀，对各受控仓统一叠加生效）。URL 不在 url 白名单内时，
+        若能识别为 Python/NodeJS 依赖组件 URL（pypi 项目页、whl/tgz 制品、
+        npm registry 制品等），且组件版本仍满足 opensource_py /
+        opensource_js 的版本约束，依然准许合入（宽范围版本放行）。
    (2) opensource_c 白名单：新增三方库引用必须在 opensource_c 属性内。
    (3) opensource_py / opensource_js 版本管控（依赖文件与脚本引入的
        依赖组件）：
@@ -1114,8 +1116,18 @@ def main():
     if not isinstance(url_entries, list) or not isinstance(c_entries, list):
         log_warning("代码仓 {} 门禁属性格式异常，门禁通过".format(repo_name))
         return 0
+    # 公共 URL 白名单：门禁文件顶层 common_url 字段（公共白名单网址或网址
+    # 前缀），对各受控仓统一叠加生效，命中即放行不拦截；格式异常时忽略
+    # 该字段（fail-open，与门禁数据类失败处理一致）
+    common_url_entries = gate.get("common_url") or []
+    if not isinstance(common_url_entries, list):
+        log_warning("门禁文件 common_url 公共白名单字段格式异常，忽略该字段")
+        common_url_entries = []
+    common_wl = [str(u).strip().lower()
+                 for u in common_url_entries if str(u).strip()]
     # 白名单条目归一化一次 + 精确匹配集合（O(1) 命中）
     url_wl = [str(u).strip().lower() for u in url_entries if str(u).strip()]
+    url_wl.extend(common_wl)
     url_exact = set(url_wl)
     for entry in url_wl:
         if entry.endswith('/'):
@@ -1123,10 +1135,10 @@ def main():
     c_whitelist = set(normalize_third_party(t) for t in c_entries)
     py_wl = load_py_whitelist(py_conf)
     js_wl = load_js_whitelist(js_conf)
-    log_info("代码仓 {} 受控，url 白名单 {} 条，opensource_c {} 条，"
-             "opensource_py {} 项，opensource_js {} 项".format(
-                 repo_name, len(url_wl), len(c_whitelist),
-                 len(py_wl), len(js_wl)))
+    log_info("代码仓 {} 受控，url 白名单 {} 条（含公共白名单 common_url {} 条），"
+             "opensource_c {} 条，opensource_py {} 项，opensource_js {} 项"
+             .format(repo_name, len(url_wl), len(common_wl), len(c_whitelist),
+                     len(py_wl), len(js_wl)))
 
     blocked = False
 
