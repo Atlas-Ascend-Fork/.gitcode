@@ -40,6 +40,7 @@ global:
         lv6_monitor: ubuntu24.04_arm:lv6_v1.1134
         lv6_monitor_9.2.0_beta.2: ubuntu24.04_arm:lv6_v1.1122
         boost_component: ubuntu:24.04.CANN900.arm.260730
+        shmem_component: ubuntu24.04_arm:compute_lv6_v1.1026
         boost_component_2: atb_version_build_arm:latest
       x86:
         lv6: ubuntu24.04_x86:lv6_v1.1162
@@ -1478,11 +1479,11 @@ repos:
   shmem:
     stages:
       Compile_Ascend_ARM:
-        ubuntu24.04:arm:boost_component
+        ubuntu24.04:arm:shmem_component
       API_Check:
         ubuntu24.04_gcc15:x86:lv6
       UT_Test:
-        ubuntu24.04:arm:boost_component
+        ubuntu24.04:arm:shmem_component
   catccos:
     stages:
       UT_Test:
