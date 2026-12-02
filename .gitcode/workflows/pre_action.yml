@@ -115,6 +115,7 @@ jobs:
           run_url: https://gitcode.com/${{ env.org_name }}/${{ env.repo_name }}/actions/runs/${{ atomgit.workflow_run_id }}
           actor: ${{ atomgit.actor }}
           pr_author: ${{ atomgit.event.pull_request.user.login }}
+          blocklist: ${{ vars.CI_TRIGGER_BLOCKLIST }}
       - name: associate-pr-comment
         uses: associate-pr-comment
         if: env.online == 'true'

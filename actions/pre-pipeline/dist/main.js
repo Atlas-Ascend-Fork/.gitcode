@@ -25697,6 +25697,7 @@ async function run() {
         const actor = core.getInput('actor', { required: false }) || '';
         const targetRepo = core.getInput('target_repo', { required: false }) || `${owner}/${repo}`;
         const prAuthor = core.getInput('pr_author', { required: false }) || '';
+        const blocklist = core.getInput('blocklist', { required: false }) || '';
         const scriptPath = (0, path_1.resolve)(__dirname, './pre_pipeline.py');
         try {
             await (0, promises_1.access)(scriptPath);
@@ -25711,6 +25712,7 @@ async function run() {
         core.info(`apply_label：${applyLabel}`);
         core.info(`run_url：${runUrl || '(未传入)'}`);
         core.info(`actor：${actor || '(未传入)'}`);
+        core.info(`blocklist：${blocklist || '(未配置)'}`);
         core.info(`target_repo：${targetRepo}`);
         core.info(`pr_author：${prAuthor || '(未传入)'}`);
         await execPython(scriptPath, [
@@ -25722,6 +25724,7 @@ async function run() {
             '--run_url', runUrl,
             '--actor', actor,
             '--pr_author', prAuthor,
+            '--blocklist', blocklist,
         ]);
         core.info('pre_pipeline 脚本执行完成');
     }

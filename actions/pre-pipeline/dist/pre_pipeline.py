@@ -1,8 +1,15 @@
 #!/usr/bin/env python3
-"""流水线开始前给 PR 打上 ci-pipeline-running 标签, 并发布流水线链接评论"""
+"""流水线开始前给 PR 打上 ci-pipeline-running 标签, 并发布流水线链接评论。
+
+黑名单协议(v1.3.0): 触发者命中 CI_TRIGGER_BLOCKLIST(workflow 传入, 逗号分隔
+用户名, 大小写不敏感)时最优先拒绝, 发布含 <!-- ci-gate:blocklisted run_id=<id> -->
+标记的拒绝评论并终止, 不触碰任何标签; 下游 query-pipeline 的 is_preblocked_run
+签名判定天然覆盖本路径(失败仅 PreBuild_pipeline), 标签保留最近一次合法触发终态。
+"""
 
 import argparse
 import json
+import re
 import sys
 import time
 import urllib.request
@@ -83,6 +90,14 @@ def get_user_permission(owner, repo, username, token):
         return False, None, None
     role = resp.get("role_name") or resp.get("role_name_cn") or ""
     return True, resp.get("permission", ""), role
+
+
+def is_blocklisted(actor, blocklist):
+    """黑名单触发者判定: 逗号分隔用户名列表(大小写不敏感, 忽略空项)。"""
+    if not blocklist or not actor:
+        return False
+    names = {n.strip().lower() for n in blocklist.split(",") if n.strip()}
+    return actor.strip().lower() in names
 
 
 def check_push_permission(owner, repo, actor, pr_author, token):
@@ -176,6 +191,7 @@ def main():
                         default=False, help="是否执行打标签逻辑")
     parser.add_argument("--run_url", default="", help="当前流水线运行链接, 传入则发布 PR 评论")
     parser.add_argument("--actor", default="", help="流水线触发者用户名, 用于目标仓库权限检查")
+    parser.add_argument("--blocklist", default="", help="触发者黑名单(逗号分隔用户名, 来自 vars.CI_TRIGGER_BLOCKLIST)")
     args = parser.parse_args()
 
     print(f"{'=' * 70}")
@@ -185,6 +201,28 @@ def main():
     if not args.apply_label:
         print("apply_label 为 false，跳过打标签与评论")
         return
+
+    # 触发者黑名单检查(最优先, 命中即拒绝): 不触碰任何标签, 之前合法触发的门禁终态不受影响
+    # (下游 query-pipeline 的 is_preblocked_run 判定本路径为 preblocked, 自动跳过标签翻转与失败分析)
+    if is_blocklisted(args.actor, args.blocklist):
+        print(f"⛔ 触发者 {args.actor} 在黑名单中(CI_TRIGGER_BLOCKLIST), 拒绝本次触发")
+        marker_run_id = ""
+        if args.run_url:
+            m = re.search(r"/runs/([A-Za-z0-9]+)", args.run_url)
+            marker_run_id = m.group(1) if m else ""
+        comment_body = (
+            f"<!-- ci-gate:blocklisted run_id={marker_run_id} -->\n"
+            "| ⛔ CI 流水线触发被拒绝 |\n"
+            "| --- |\n"
+            f"| 🚫 触发者 **{args.actor}** 已被加入本仓触发黑名单(CI_TRIGGER_BLOCKLIST) |\n"
+            "| 原因: 此前的触发行为对流水线资源与门禁秩序造成较大影响 |\n"
+            f"| 恢复方式: 请在 [cann/infrastructure](https://gitcode.com/cann/infrastructure/issues) 提交 issue, 说明触发行为的原因与后续规范使用的改进措施, 经社区评估后解除 |\n"
+            "| 🛡️ 本次拒绝不影响 CI 门禁状态: 不产生失败分析, 不改动 ci-pipeline-* 标签, 门禁保留最近一次合法触发的终态 |\n"
+        )
+        if args.run_url:
+            comment_body += f"| 📋 执行详情: [点击查看流水线]({args.run_url}) |\n"
+        post_pr_comment(args.owner, args.repo, args.pr_number, comment_body, args.token)
+        sys.exit(1)
 
     # 触发者目标仓库权限检查(失败则发布失败评论并终止)
     perm_ok, perm_reason = check_push_permission(args.owner, args.repo, args.actor, args.pr_author, args.token)
