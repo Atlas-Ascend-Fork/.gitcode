@@ -77,9 +77,11 @@
     target_repo: ${{ atomgit.event.pull_request.base.repo.full_name }}
 ```
 
-## v1.3.0 触发者黑名单（CI_TRIGGER_BLOCKLIST）
+## v1.3.0 触发者限制名单（CI_TRIGGER_BLOCKLIST）
 
-- **配置**：共享 pre_action.yml 传入 `blocklist: ${{ vars.CI_TRIGGER_BLOCKLIST }}`（仓库/组织变量，逗号分隔用户名，大小写不敏感），各仓只需配置该变量即生效；
-- **检查最优先**：命中黑名单即拒绝（先于 PR 作者豁免与权限检查），发布含 `<!-- ci-gate:blocklisted run_id=<id> -->` 标记的拒绝评论并以非零退出终止；
+- **配置**：共享 pre_action.yml 传入 `blocklist: ${{ vars.CI_TRIGGER_BLOCKLIST }}`（仓库/组织变量，逗号分隔用户名，大小写不敏感；变量名沿用历史命名，语义为限制名单），各仓只需配置该变量即生效；
+- **检查最优先**：命中限制名单即拒绝（先于 PR 作者豁免与权限检查），发布含 `<!-- ci-gate:blocklisted run_id=<id> -->` 标记的拒绝评论并以非零退出终止；
+- **只限制触发者本人**：判定仅针对 `actor`（评论触发者），与 PR 作者无关——其他开发者（含社区 committer、cann-robot 自动触发）仍可正常触发被限制者的 PR，流水线与标签流转不受任何影响；
 - **不影响既有结果**：拒绝发生在 PreBuild_pipeline，下游 query-pipeline 的 `is_preblocked_run`（issue#534 门禁修复）判定其为前置拦截（preblocked），**跳过标签翻转与失败分析**，门禁保留最近一次合法触发的终态；
-- 适用场景：异常批量触发账号的即时止血（配合 infrastructure 警示流程）。
+- **治理定位**：属 [PMC](https://gitcode.com/cann/community/blob/master/CANN/PMC/README.md) 依据 CANN 社区治理章程采取的治理措施——限制由仓库管理员配置实施；被限制者可联系社区 committer 代为触发，解除须经 PMC 沟通评估（infrastructure issue 说明情况与后续使用计划）；
+- 适用场景：累计触发过多 CI 资源影响正常开发者使用等场景的即时止血（配合 infrastructure 警示流程）。
