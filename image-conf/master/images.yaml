@@ -32,9 +32,9 @@ global:
         dsl_ut: ascend-catlass-dsl:latest
     ubuntu24.04:
       arm:
-        lv6: ubuntu24.04_arm:lv6_v1.1144
-        smoke: ubuntu24.04_arm:pre_mindspore_A2_conda_v1.1062
-        smoke_A3: ubuntu24.04_arm:pre_mindspore_A3_conda_v1.1052
+        lv6: ubuntu24.04_arm:lv6_v1.1145
+        smoke: ubuntu24.04_arm:pre_mindspore_A2_conda_v1.1063
+        smoke_A3: ubuntu24.04_arm:pre_mindspore_A3_conda_v1.1053
         asnumpy: ubuntu24.04_arm:asnumpy_v1.1001
         opencode: ubuntu24.04_arm:opencode_ai_check_v1.1001
         lv6_monitor: ubuntu24.04_arm:lv6_v1.1134
@@ -43,8 +43,8 @@ global:
         shmem_component: ubuntu24.04_arm:compute_lv6_v1.1026
         boost_component_2: atb_version_build_arm:latest
       x86:
-        lv6: ubuntu24.04_x86:lv6_v1.1162
-        smoke_A5: ubuntu24.04_x86:pre_mindspore_A5_conda_v1.1013
+        lv6: ubuntu24.04_x86:lv6_v1.1163
+        smoke_A5: ubuntu24.04_x86:pre_mindspore_A5_conda_v1.1015
         xla_npu: ubuntu_npu:v1.0
         asnumpy: ubuntu24.04_x86:asnumpy_v1.1002
         lv6_monitor: ubuntu24.04_x86:lv6_v1.1152
@@ -52,14 +52,14 @@ global:
         boost_component_2: atb_version_build_x86:latest
     openeuler24.03:
       arm:
-        lv6: openeuler24.03_arm:lv6_v1.1044
+        lv6: openeuler24.03_arm:lv6_v1.1045
       x86:
-        lv6: openeuler24.03_x86:lv6_v1.1044
+        lv6: openeuler24.03_x86:lv6_v1.1045
     ubuntu24.04_gcc15:
       arm:
-        lv6: ubuntu24.04_arm:lv6_v2.1026
+        lv6: ubuntu24.04_arm:lv6_v2.1027
       x86:
-        lv6: ubuntu24.04_x86:lv6_v2.1027
+        lv6: ubuntu24.04_x86:lv6_v2.1028
         lv6_1118: ubuntu24.04_x86:lv6_v2.1026
 gray_global:
   os_mirror:
@@ -639,10 +639,6 @@ repos:
         ubuntu24.04:x86:smoke_A5
 
   ge:
-    os_mirror:
-      ubuntu24.04_gcc15:
-        x86:
-          lv6: ubuntu24.04_x86:lv6_v2.1026
     stages:
       Compile_Ascend_X86:
         ubuntu24.04:x86:lv6
