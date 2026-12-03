@@ -982,11 +982,15 @@ repos:
         ubuntu24.04:x86:smoke_A5
 
   pypto-gym:
+    os_mirror:
+      ubuntu24.04:
+        arm:
+          lv6: ubuntu24.04_arm:lv6_v2.1026
     stages:
       Compile_Ascend_X86_ubuntu24:
         ubuntu24.04_gcc15:x86:lv6
       Compile_Ascend_ARM_ubuntu24:
-        ubuntu24.04_gcc15:arm:lv6
+        ubuntu24.04:arm:lv6
       PreSmoke_A3_npupool:
         ubuntu24.04:arm:smoke_A3
       PreSmoke_A5:
