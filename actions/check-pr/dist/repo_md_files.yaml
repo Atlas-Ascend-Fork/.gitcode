@@ -6,6 +6,7 @@ common:
   - .opencode
   - .codex
   - .agents
+  - .agent
   - docs/en/api
   - docs/en/guide
 
@@ -262,3 +263,18 @@ shmem:
 sip:
   'master':
     - docs
+
+ascend-transformer-boost:
+  'master':
+    - docs
+    - example
+
+ops-gnn:
+  'master':
+    - experimental
+
+catlass:
+  'master':
+    - experimental
+    - AGENTS.md
+    - CLAUDE.md
