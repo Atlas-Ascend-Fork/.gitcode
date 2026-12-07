@@ -25696,6 +25696,7 @@ async function run() {
         const json = core.getInput('json') === 'true';
         const prNumber = core.getInput('pr_number');
         const applyLabel = core.getInput('apply_label') === 'true';
+        const triggerHeadSha = core.getInput('trigger_head_sha');
         const scriptDir = __dirname;
         const scriptPath = path.resolve(scriptDir, 'query_pipeline.py');
         if (!fs.existsSync(scriptPath)) {
@@ -25716,6 +25717,9 @@ async function run() {
         }
         if (applyLabel) {
             args.push('--apply-label');
+        }
+        if (triggerHeadSha) {
+            args.push('--trigger-head-sha', triggerHeadSha);
         }
         core.info(`执行脚本: python3 ${args.join(' ')}`);
         await exec.exec('python3', args, { cwd: scriptDir });

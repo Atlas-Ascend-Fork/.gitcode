@@ -19,6 +19,7 @@ jobs:
           token: ${{ secrets.GIT_TOKEN }}
           pr_number: ${{ env.MERGE_ID }}
           apply_label: ${{ vars.APPLY_LABEL }}
+          trigger_head_sha: ${{ atomgit.event.pull_request.head.sha }}
       -
         name: failure_analyze
         identifier: failure_analyze

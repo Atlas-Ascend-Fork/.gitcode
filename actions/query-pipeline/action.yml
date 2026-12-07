@@ -1,6 +1,6 @@
 name: 'query-pipeline'
 author: 'CANN'
-version: '1.3.0'
+version: '1.4.0'
 description: '查询 GitCode 流水线执行情况，展示运行详情和各 Job 结果，并根据执行结果给 PR 打标签'
 inputs:
   owner:
@@ -29,6 +29,10 @@ inputs:
     description: '是否根据任务执行结果打标签，需同时传入 pr_number'
     required: false
     default: 'false'
+  trigger_head_sha:
+    description: '本次 run 触发时的 PR head sha(接 atomgit.event.pull_request.head.sha); 与 PR 当前 head 比对, 不一致则不写结果标签'
+    required: false
+    default: ''
 
 runs:
   using: 'node16'

@@ -77,3 +77,122 @@ def test_parse_url_job():
     owner, repo, rid = q.parse_url("https://gitcode.com/CANN/ops-nn/actions/runs/abc123/jobs/456")
     assert (owner, repo) == ("CANN", "ops-nn")
     assert rid == "abc123"
+
+
+# ---- query_pr_runs: 服务端过滤 + run_number 排序 ----
+def test_query_pr_runs_uses_pull_request_filter(monkeypatch):
+    """runs 接口应带 pull_request_id 过滤参数"""
+    captured = {}
+    def fake_request(url, token, method="GET", data=None):
+        captured["url"] = url
+        return 200, {"workflow_runs": []}
+    monkeypatch.setattr(q, "api_request", fake_request)
+    q.query_pr_runs("cann", "x", 42, "tok")
+    assert "pull_request_id=42" in captured["url"]
+
+
+def test_query_pr_runs_sorts_by_run_number(monkeypatch):
+    """按 run_number 降序(非 start_time), start_time 大但 run_number 小的不排前"""
+    runs = [
+        {"workflow_run_id": "A", "pull_request_id": "1", "run_number": 5, "start_time": 100},
+        {"workflow_run_id": "B", "pull_request_id": "1", "run_number": 7, "start_time": 50},  # 取消场景: start 小但 num 大
+        {"workflow_run_id": "C", "pull_request_id": "1", "run_number": 6, "start_time": 90},
+        {"workflow_run_id": "OTHER", "pull_request_id": "2", "run_number": 99, "start_time": 999},
+    ]
+    monkeypatch.setattr(q, "api_request", lambda u, t, method="GET", data=None: (200, {"workflow_runs": runs}))
+    out = q.query_pr_runs("cann", "x", "1", "tok")
+    nums = [r["run_number"] for r in out]
+    assert nums == [7, 6, 5], f"应按 run_number 降序, 实际 {nums}"
+    assert all(r["run_id"] != "OTHER" for r in out), "非该 PR 的 run 应被过滤"
+
+
+def test_query_pr_runs_empty(monkeypatch):
+    monkeypatch.setattr(q, "api_request", lambda u, t, method="GET", data=None: (200, {"workflow_runs": []}))
+    assert q.query_pr_runs("cann", "x", 1, "tok") == []
+
+
+def test_query_pr_runs_api_fail(monkeypatch):
+    monkeypatch.setattr(q, "api_request", lambda u, t, method="GET", data=None: (500, "err"))
+    assert q.query_pr_runs("cann", "x", 1, "tok") == []
+
+
+# ---- is_latest_run ----
+def test_is_latest_run_true(monkeypatch):
+    """本 run 是 run_number 最新 -> 是最新"""
+    runs = [{"run_id": "A", "run_number": 9}, {"run_id": "B", "run_number": 8}]
+    monkeypatch.setattr(q, "query_pr_runs", lambda o, r, pr, t: runs)
+    ok, latest = q.is_latest_run("cann", "x", 1, "A", "tok")
+    assert ok is True
+    assert latest["run_id"] == "A"
+
+
+def test_is_latest_run_false(monkeypatch):
+    """本 run 不是最新(run_number 小) -> 不是最新"""
+    runs = [{"run_id": "A", "run_number": 9}, {"run_id": "B", "run_number": 8}]
+    monkeypatch.setattr(q, "query_pr_runs", lambda o, r, pr, t: runs)
+    ok, latest = q.is_latest_run("cann", "x", 1, "B", "tok")
+    assert ok is False
+    assert latest["run_id"] == "A"
+
+
+def test_is_latest_run_empty_list(monkeypatch):
+    """查不到 runs -> 放行(返回 True, None)"""
+    monkeypatch.setattr(q, "query_pr_runs", lambda o, r, pr, t: [])
+    ok, latest = q.is_latest_run("cann", "x", 1, "A", "tok")
+    assert ok is True
+    assert latest is None
+
+
+# ---- apply_label_with_guard ----
+def _setup_guard_mocks(monkeypatch, pr_head="same_head_abc", runs=None):
+    """mock API 相关, 返回各类 spy"""
+    state = {"labels": [], "removed": [], "warnings": []}
+    monkeypatch.setattr(q, "query_pr_detail", lambda o, r, pr, t: {"head": {"sha": pr_head}})
+    monkeypatch.setattr(q, "is_latest_run", lambda o, r, pr, run_id, t: (True, {"run_id": run_id, "status": "COMPLETED"}))
+    monkeypatch.setattr(q, "apply_label_by_jobs", lambda o, r, pr, jobs, t: state["labels"].append("write"))
+    monkeypatch.setattr(q, "remove_pr_label", lambda o, r, pr, lbl, t: state["removed"].append(lbl))
+    monkeypatch.setattr(q, "LABEL_RUNNING", "ci-pipeline-running")
+    return state
+
+
+def test_guard_sha_match_writes_label(monkeypatch):
+    """触发 head == PR 当前 head -> 正常写标签"""
+    state = _setup_guard_mocks(monkeypatch, pr_head="abc123", )
+    q.apply_label_with_guard("cann", "x", 1, "run1", {}, [], "tok", trigger_head_sha="abc123")
+    assert state["labels"] == ["write"]
+    assert state["removed"] == []
+
+
+def test_guard_sha_mismatch_skip_and_clear_running(monkeypatch):
+    """触发 head != PR 当前 head(触发后推新提交) -> 不写标签, 清 running"""
+    state = _setup_guard_mocks(monkeypatch, pr_head="new_head_xyz")
+    q.apply_label_with_guard("cann", "x", 1, "run1", {}, [], "tok", trigger_head_sha="old_head_abc")
+    assert state["labels"] == []
+    assert "ci-pipeline-running" in state["removed"]
+
+
+def test_guard_sha_absent_continues(monkeypatch):
+    """trigger_head_sha 为空 -> 跳过 sha 比对, 继续最新 run 校验"""
+    state = _setup_guard_mocks(monkeypatch)
+    q.apply_label_with_guard("cann", "x", 1, "run1", {}, [], "tok", trigger_head_sha=None)
+    assert state["labels"] == ["write"]
+
+
+def test_guard_not_latest_skip_and_clear_running(monkeypatch):
+    """非最新 run -> 不写标签, 清 running"""
+    state = _setup_guard_mocks(monkeypatch, pr_head="abc123")
+    monkeypatch.setattr(q, "is_latest_run",
+                        lambda o, r, pr, run_id, t: (False, {"run_id": "newer", "status": "COMPLETED"}))
+    q.apply_label_with_guard("cann", "x", 1, "run1", {}, [], "tok", trigger_head_sha="abc123")
+    assert state["labels"] == []
+    assert "ci-pipeline-running" in state["removed"]
+
+
+def test_guard_both_pass_writes_label(monkeypatch):
+    """sha 一致 + 最新 run -> 写标签"""
+    state = _setup_guard_mocks(monkeypatch, pr_head="abc123")
+    monkeypatch.setattr(q, "is_latest_run",
+                        lambda o, r, pr, run_id, t: (True, {"run_id": "run1", "status": "COMPLETED"}))
+    q.apply_label_with_guard("cann", "x", 1, "run1", {}, [], "tok", trigger_head_sha="abc123")
+    assert state["labels"] == ["write"]
+    assert state["removed"] == []

@@ -7,7 +7,7 @@
 - 查询流水线整体状态（workflow 名称、分支、PR、触发者、运行时间）
 - 列出所有 Job 的执行结果（名称、状态、耗时）
 - 列出失败的 Job 供进一步排查
-- 根据 PR 编号和任务执行结果自动打标签（无失败任务打 `ci-pipeline-passed`，有失败任务打 `ci-pipeline-failed`）
+- 根据 PR 编号和任务执行结果自动打标签（存在非成功任务打 `ci-pipeline-failed`，全部成功或中性打 `ci-pipeline-passed`）；写标签前做 sha 一致性 + 最新 run 校验，防旧代码/旧 run 覆盖门禁状态
 
 ## 输入参数
 
@@ -21,6 +21,7 @@
 | `json` | 否 | `false` | 输出原始 JSON |
 | `pr_number` | 否 | - | PR 编号，需配合 `apply_label` 使用 |
 | `apply_label` | 否 | `false` | 是否根据任务执行结果打标签，为 `true` 时需同时传入 `pr_number` |
+| `trigger_head_sha` | 否 | - | 本次 run 触发时的 PR head sha（接 `atomgit.event.pull_request.head.sha`）；与 PR 当前 head 比对，不一致不写结果标签 |
 
 > \* `url` 与 `owner` + `repo` + `run_id` 两种方式二选一。
 
@@ -30,9 +31,12 @@
 | --- | --- | --- |
 | 获取流水线运行详情 | GET | `/api/v8/repos/{owner}/{repo}/actions/runs/{run_id}` |
 | 获取 Job 列表 | GET | `/api/v8/repos/{owner}/{repo}/actions/runs/{run_id}/jobs` |
+| 获取 PR 详情(head.sha) | GET | `/api/v5/repos/{owner}/{repo}/pulls/{pr_number}` |
+| 获取 runs 列表(最新 run 判定, 按 PR 过滤) | GET | `/api/v8/repos/{owner}/{repo}/actions/runs?pull_request_id={pr}&per_page=100` |
 | 获取 PR 标签列表 | GET | `/api/v5/repos/{owner}/{repo}/pulls/{pr_number}/labels` |
 | 添加 PR 标签 | POST | `/api/v5/repos/{owner}/{repo}/pulls/{pr_number}/labels` |
 | 移除 PR 标签 | DELETE | `/api/v5/repos/{owner}/{repo}/pulls/{pr_number}/labels/{label}` |
+| 批量移除 PR 标签 | DELETE | `/api/v5/repos/{owner}/{repo}/pulls/{pr_number}/labels/{name1,name2,...}` |
 
 ## 输出 `pipeline_failed`
 
@@ -51,11 +55,20 @@
 当 `apply_label` 为 `true` 且传入 `pr_number` 时，脚本在查询各任务执行结果后自动执行：
 
 1. 统计所有任务的执行状态
-2. 先移除 `ci-pipeline-passed` 和 `ci-pipeline-failed` 标签
-3. 若存在失败任务（状态为 FAILED/FAILURE）→ 打 `ci-pipeline-failed`
-4. 若不存在失败任务 → 打 `ci-pipeline-passed`
+2. 先移除全部 CI 标签（`ci-pipeline-passed`、`ci-pipeline-failed`、`ci-pipeline-running`）
+3. 判定**非成功任务**：`status` 既不在成功集合（`COMPLETED`/`SUCCEEDED`/`SUCCESS`）也不在中性集合（`SKIPPED`/`IGNORED`）的 Job，均视为非成功——含 `FAILED`/`FAILURE`/`INIT`（下游未启动）/`CANCELED`/`RUNNING` 等
+4. 存在非成功任务 → 打 `ci-pipeline-failed`；全部为成功或中性（SKIPPED/IGNORED）→ 打 `ci-pipeline-passed`
+
+> 注意：`INIT`（下游因前置失败未启动）与 `CANCELED` 也算非成功，有任一即打 `ci-pipeline-failed`；仅 `SKIPPED`/`IGNORED` 不影响 `passed` 判定。
 
 **例外（v1.3.0）**：判定为 `preblocked`（仅 `PreBuild_pipeline` 失败）时**跳过打标签**——不写 `ci-pipeline-failed` 也不写 `ci-pipeline-passed`，保留 PR 最近一次合法触发终态（issue#534：无权限用户评论 `/compile` 不应重置已通过的 CI 门禁标签）。
+
+**写结果标签前校验（v1.4.0, issue#19）**：防止"旧代码 run 覆盖新 run 门禁状态"（如触发后 PR 推新提交，旧 run 的 Test_finish 把 `ci-pipeline-passed` 写回，或用旧代码结果代表 MR 当前状态）。写标签前两道校验，任一不通过即不写结果标签并移除残留 `ci-pipeline-running`：
+
+1. **sha 一致性**：workflow 传入本次 run 触发时的 PR head（`atomgit.event.pull_request.head.sha`，经 `trigger_head_sha` 入参），与 PR 当前 `head.sha`（API 实时查询）比对。不一致（触发后 PR 推了新提交）→ 本次 run 结果不代表 MR 当前代码，**不写 passed/failed**；`trigger_head_sha` 未获取到时告警跳过本校验。
+2. **最新 run 校验**：本 run 非该 PR 最新触发（按 `run_number` 排序，非 start_time）时**不写结果标签**，由最新 run 接管门禁状态（避免两 run 并发收尾互相覆盖）。
+
+> 校验在 `apply_label` 写标签前执行；`preblocked` 跳过逻辑优先级更高；任一校验不通过都会移除本 run 可能残留的 `ci-pipeline-running`。
 
 ## 使用示例
 
@@ -69,4 +82,5 @@
     token: ${{ secrets.GIT_TOKEN }}
     pr_number: ${{ env.MERGE_ID }}
     apply_label: 'true'
+    trigger_head_sha: ${{ atomgit.event.pull_request.head.sha }}
 ```

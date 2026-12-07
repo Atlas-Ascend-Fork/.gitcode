@@ -165,6 +165,51 @@ def apply_label_by_jobs(owner, repo, pr_number, jobs, token):
     print()
 
 
+def query_pr_detail(owner, repo, pr_number, token):
+    """PR 详情(v5): 取 head.sha(PR 当前 head 提交)。"""
+    url = f"{API_BASE}/api/v5/repos/{owner}/{repo}/pulls/{pr_number}"
+    status, body = api_request(url, token, "GET")
+    if status == 200 and isinstance(body, dict):
+        return body
+    print(f"获取 PR#{pr_number} 详情失败: HTTP {status}")
+    return None
+
+
+def query_pr_runs(owner, repo, pr_number, token):
+    """该 PR 关联的 runs(v8, 服务端按 pull_request_id 过滤)。
+    返回 [{run_id, run_number, head_sha, status, start_time}]。
+    排序用 run_number(触发顺序, 单调递增)——start_time 在排队/取消场景下与真实触发顺序可能不一致
+    (如被取消的 run 先创建后启动, start_time 偏小但 run_number 更大, 才是真正最后一次触发)。"""
+    url = f"{API_BASE}/api/v8/repos/{owner}/{repo}/actions/runs?pull_request_id={pr_number}&per_page=100"
+    status, body = api_request(url, token, "GET")
+    if status != 200 or not isinstance(body, dict):
+        print(f"获取 runs 列表失败: HTTP {status}")
+        return []
+    runs = body.get("workflow_runs") or body.get("runs") or []
+    pr_str = str(pr_number)
+    out = []
+    for r in runs:
+        rid = r.get("workflow_run_id") or r.get("id")
+        rpr = r.get("pull_request_id") or r.get("pr_number")
+        if rid and str(rpr) == pr_str:
+            out.append({"run_id": str(rid),
+                        "run_number": r.get("run_number") or 0,
+                        "head_sha": r.get("head_sha") or "",
+                        "status": r.get("status") or "",
+                        "start_time": r.get("start_time") or 0})
+    out.sort(key=lambda x: x["run_number"], reverse=True)
+    return out
+
+
+def is_latest_run(owner, repo, pr_number, run_id, token):
+    """判断本 run 是否为该 PR 时间上最新的一次触发。返回 (是否最新, 最新run dict 或 None)。"""
+    runs = query_pr_runs(owner, repo, pr_number, token)
+    if not runs:
+        return True, None  # 查不到列表时放行(避免误拦), 由 sha 校验兜底
+    latest = runs[0]
+    return str(latest["run_id"]) == str(run_id), latest
+
+
 def is_preblocked_run(failed_jobs):
     """前置拦截判定: 失败 Job 仅有 PreBuild_pipeline(pre-pipeline 步骤: 权限拒绝/PR冲突)。
     这类失败发生在触发入口(流水线执行前), 已在 PR 评论区给用户提示, 不应计入门禁失败,
@@ -336,6 +381,9 @@ def main():
     parser.add_argument("--json", action="store_true", help="输出原始 JSON")
     parser.add_argument("--pr-number", default=None, help="PR 编号，传入后根据任务执行结果打标签")
     parser.add_argument("--apply-label", action="store_true", help="是否执行打标签逻辑")
+    parser.add_argument("--trigger-head-sha", default=None,
+                        help="本次 run 触发时的 PR head sha(由 workflow 传入 atomgit.event.pull_request.head.sha); "
+                             "传入后与 PR 当前 head.sha 比对, 不一致(PR 已推新提交)不写结果标签")
 
     args = parser.parse_args()
 
@@ -378,7 +426,41 @@ def main():
     if preblocked:
         print("  前置拦截(仅 PreBuild_pipeline 失败: 权限拒绝/PR冲突), 跳过标签翻转, 保留最近一次合法门禁终态")
     elif args.apply_label and args.pr_number:
-        apply_label_by_jobs(args.owner, args.repo, args.pr_number, jobs, args.token)
+        apply_label_with_guard(args.owner, args.repo, args.pr_number, args.run_id,
+                               run_detail, jobs, args.token, args.trigger_head_sha)
+
+
+def apply_label_with_guard(owner, repo, pr_number, run_id, run_detail, jobs, token, trigger_head_sha=None):
+    """写结果标签前校验(issue#19: 防止旧代码 run 覆盖新 run 门禁状态):
+    ① sha 一致性: workflow 传入本次 run 触发时的 PR head(atomgit.event.pull_request.head.sha),
+       与 PR 当前 head.sha 比对; 不一致(触发后 PR 推了新提交)则不写结果标签——旧代码的验证结果
+       不得代表 MR 当前代码, 同时移除残留 running;
+    ② 最新 run 校验: 本 run 非该 PR 时间上最新触发时不写标签, 由最新 run 接管(并移除 running)。"""
+    pr = query_pr_detail(owner, repo, pr_number, token)
+    pr_head = ((pr or {}).get("head") or {}).get("sha", "") if isinstance(pr, dict) else ""
+    if trigger_head_sha and pr_head:
+        same = trigger_head_sha == pr_head
+        print(f"  sha 比对: 触发时 PR head={str(trigger_head_sha)[:16]}, PR 当前 head={pr_head[:16]}, {'一致' if same else '不一致'}")
+        if not same:
+            print(f"  触发后 PR 已推新提交, 本次 run 结果不代表 MR 当前代码, 不写 passed/failed 标签")
+            remove_pr_label(owner, repo, pr_number, LABEL_RUNNING, token)
+            return
+    elif not trigger_head_sha:
+        print("  WARNING: 未获取到触发时 PR head(trigger_head_sha 为空), 跳过 sha 比对")
+    latest_ok, latest = is_latest_run(owner, repo, pr_number, run_id, token)
+    if latest is not None:
+        is_latest = latest_ok
+        print(f"  最新 run 比对: 本 run={str(run_id)[:16]}, 最新 run={latest['run_id'][:16]}(status={latest['status']}), "
+              f"{'是' if is_latest else '否'}")
+    if not latest_ok and latest:
+        print(f"  本 run({str(run_id)[:12]}) 非该 PR 最新 run(最新 {latest['run_id'][:12]} status={latest['status']})")
+        print(f"  跳过结果标签写入, 由最新 run 接管门禁状态; 移除本 run 可能残留的 running 标签")
+        remove_pr_label(owner, repo, pr_number, LABEL_RUNNING, token)
+        return
+    elif latest is None:
+        print("  WARNING: 未获取到该 PR 的 runs 列表, 跳过最新 run 比对")
+    # 校验通过 → 按本 run jobs 结果写标签(apply_label_by_jobs 内会先移除 passed/failed/running 再打结果)
+    apply_label_by_jobs(owner, repo, pr_number, jobs, token)
 
 
 if __name__ == "__main__":
