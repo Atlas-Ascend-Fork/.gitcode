@@ -44,6 +44,8 @@ class PreCommitChecker(CodeCheckerBaseClass):
         self.run_cmd('pip3 config set global.index-url https://mirrors.huaweicloud.com/repository/pypi/simple', os.getcwd(), shell=True)
         self.run_cmd('pip3 install --upgrade pip', os.getcwd(), shell=True)
         self.run_cmd('pip3 install -q pre-commit>=4.0.0', os.getcwd(), shell=True)
+        self.setup_hook_env_mirrors()
+        self.log_hook_plan()
 
         # 3. pre-commit检测changes files
         logging.info(
@@ -212,6 +214,42 @@ class PreCommitChecker(CodeCheckerBaseClass):
         else:
             logging.info("✅ 所有文件格式检查通过！")
 
+    def setup_hook_env_mirrors(self):
+        """hook 环境安装介质镜像与防挂死配置(pip 已由 pip.conf 覆盖, 此处覆盖 npm/node/git)。
+
+        node 系 hook(如 markdownlint-cli2)的环境构建需要 nodeenv 下载 Node.js
+        及 npm 安装依赖, 默认走公网 nodejs.org / registry.npmjs.org, 在 CI 弹性
+        runner 上易挂起直至步骤 30 分钟超时被 SIGTERM。此处统一指向华为云镜像
+        并配置 git 低速快速失败, 与 pip 镜像策略对齐。
+        """
+        mirrors = {
+            'npm_config_registry': 'https://repo.huaweicloud.com/repository/npm/',
+            'NODE_MIRROR': 'https://repo.huaweicloud.com/nodejs/',
+            'npm_config_fetch_timeout': '60000',
+            'npm_config_fetch_retries': '3',
+            'GIT_HTTP_LOW_SPEED_LIMIT': '1024',
+            'GIT_HTTP_LOW_SPEED_TIME': '60',
+        }
+        for key, value in mirrors.items():
+            os.environ.setdefault(key, value)
+        logging.info(
+            f"🪞 hook 环境镜像已配置: npm={mirrors['npm_config_registry']} "
+            f"node={mirrors['NODE_MIRROR']} (git 卡速60s快速失败)")
+
+    def log_hook_plan(self):
+        """打印本次需要安装环境的 hook 清单(python/node), 便于环境安装挂起时快速定位。"""
+        try:
+            with open('.pre-commit-config.yaml', 'r', encoding='utf-8') as f:
+                cfg = yaml.safe_load(f) or {}
+            for repo in cfg.get('repos', []):
+                url = repo.get('repo', '')
+                rev = repo.get('rev', '')
+                if not url or url in ('local', 'meta'):
+                    continue
+                kind = 'node' if any(k in url for k in ('markdownlint', 'node', 'prettier')) else 'python'
+                logging.info(f"[hook-env] 将安装环境: {url}@{rev} ({kind})")
+        except Exception as exc:
+            logging.info(f"[hook-env] hook 清单解析失败(不影响执行): {exc}")
 
     def modify_pre_commit_config(self):
         # 替换映射
