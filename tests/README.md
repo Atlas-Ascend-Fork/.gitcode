@@ -11,7 +11,7 @@
 | `check-pr` | 三方依赖版本比对/豁免路径、SIMT C++ API 检测/注释遮蔽、Markdown 链接/锚点解析、双语文档配对 |
 | `download-logs` | 日志 zip 解压、日志头部生成、文件名清理、时间/URL 解析 |
 | `staticcheck` | diff 新增行解析、行号范围转换 |
-| `ut-cov-report` | 分类规则列表格式转换 |
+| `ut-cov-report` | 分类规则列表格式转换、info 分批合并边界不丢文件、diff 状态码区分、子进程执行超时不被阻塞读取绕过 |
 | `scripts/apig_sdk` | SM3 国密哈希（标准向量）、apig 签名库（urlencode/URI/QueryString/headers） |
 | `scripts` | 检查脚本仓库类型判定、PR URL 拼接 |
 
@@ -40,7 +40,7 @@ tests/
 │   │                                  # test_check_markdown_links / test_check_md_files
 │   ├── download-logs/                 # test_download_logs.py
 │   ├── staticcheck/                   # test_sc_public_module.py
-│   └── ut-cov-report/                 # test_get_classify_rule_content.py
+│   └── ut-cov-report/                 # test_get_classify_rule_content.py、test_get_ai_inc_cov.py、test_create_change_xml.py
 └── scripts/
     ├── apig_sdk/                      # test_signer.py / test_sm3_hash.py
     └── test_check_scripts.py

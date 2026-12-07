@@ -19,7 +19,9 @@ INFO_FILE = "add_ut.info"
 # 定义异常指示值
 NO_NEED_TOCOVER = 2
 GENERATE_DIFF_SUCC = 0
-GENERATE_DIFF_FAIL = 0
+# 失败码必须与成功码可区分: 同值会导致 git diff 失败落入调用方
+# `if make_result == GENERATE_DIFF_SUCC` 成功分支, 继续生成空/不完整的报告
+GENERATE_DIFF_FAIL = 1
 AP_COMPONENT_LIST = [
     "camera",
     "app",
@@ -113,7 +115,9 @@ def merge_info(info_path, out_path):
     out_path_dir = os.path.dirname(out_path)
     add_info_file_count = len(add_info_file_str_list)
     for i in range(0, add_info_file_count, step):
-        add_info_file_temp_list = list(add_info_file_str_list[i: i + step - 1])
+        # 批长须与步长一致: [i:i+step-1] 会导致每个批次边界(下标 99/199/...)
+        # 的 info 文件不进入任何分批合并命令, 总 coverage.info 缺数据
+        add_info_file_temp_list = list(add_info_file_str_list[i: i + step])
         merge_temp_file_str = " ".join(add_info_file_temp_list)
         temp_info_str = os.path.abspath(
             os.path.join(out_path_dir, f"temp{i}.info")

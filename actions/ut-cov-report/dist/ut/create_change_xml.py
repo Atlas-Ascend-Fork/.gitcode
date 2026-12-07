@@ -4,13 +4,18 @@
 
 import os
 import platform
+import queue
 import subprocess
 import sys
+import threading
 import time
 import signal
 import xml.dom.minidom as Dom
 
 CURRENT_DIR = os.getcwd()
+
+# 子进程结束后等待输出读取线程收尾的时间(秒)
+OUTPUT_DRAIN_WAIT = 5
 
 
 def read_cover_file(cover_file):
@@ -48,22 +53,48 @@ def execute(cmd, timeout=3600, print_output_flag=False):
         preexec_fn=os.setsid if is_linux else None,
     )
 
+    # 由后台线程阻塞读取子进程输出, 主循环只做存活/超时判定:
+    # 若在超时检查循环内先执行无长度参数的 p.stdout.read(), 该调用会一直
+    # 阻塞到管道 EOF; 子进程静默运行或缓冲输出(如长时间不退出的 git/lcov)时,
+    # 内层 timeout 永不生效, 只能等待外层 action/job 超时, 卡住 UT 覆盖率步骤
+    # 分块经 queue 交给主线程: 进程被终止后, 经 shell 派生的后代进程可能仍持有
+    # stdout 管道, 读取线程在 join 超时后还会继续运行, 不能与主线程无同步地共享 list
+    output_queue = queue.Queue()
+    abandoned = threading.Event()
+
+    def _drain_stdout():
+        while True:
+            chunk = p.stdout.read1(65536)
+            if not chunk:
+                return
+            if not abandoned.is_set():
+                output_queue.put(chunk)
+
+    reader = threading.Thread(target=_drain_stdout, daemon=True)
+    reader.start()
+
+    def _collect_output():
+        reader.join(OUTPUT_DRAIN_WAIT)
+        chunks = []
+        while True:
+            try:
+                chunks.append(output_queue.get_nowait())
+            except queue.Empty:
+                break
+        if reader.is_alive():
+            # 有界等待超时: 后代进程仍占用管道, 只能返回已读取的部分, 并停止继续累积
+            abandoned.set()
+            print(
+                f"[WARN]: 子进程或其后代进程仍占用输出管道, "
+                f"返回的输出可能不完整 (已等待 {OUTPUT_DRAIN_WAIT}s)"
+            )
+        return b"".join(chunks).decode("utf-8", errors="ignore")
+
     # 判断子进程执行时间是否超时
     t_beginning = time.time()
-    seconds_passed = 0
-
-    # 计算循环次数
     time_gap = 0.01
-    loop = timeout * 100 + 200
 
-    str_std_output = ""
-    for loop_index in range(0, loop):
-        # 检查子进程是否结束
-        str_std_output = str_std_output + p.stdout.read().decode(
-            "utf-8", errors="ignore"
-        )
-        if p.poll() is not None:
-            break
+    while p.poll() is None:
         seconds_passed = time.time() - t_beginning
 
         if timeout and seconds_passed > timeout:
@@ -72,8 +103,12 @@ def execute(cmd, timeout=3600, print_output_flag=False):
                 os.killpg(p.pid, signal.SIGTERM)
             else:
                 p.terminate()
-            return False, p.stdout.readlines()
+            str_std_output = _collect_output()
+            print(_log_tail(str_std_output))
+            return False, str_std_output.split("\n")
         time.sleep(time_gap)
+
+    str_std_output = _collect_output()
 
     std_output_lines_last = []
     std_output_lines = str_std_output.split("\n")

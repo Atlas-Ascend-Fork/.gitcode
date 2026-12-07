@@ -1,2 +1,5 @@
 .claude/
 .opencode/
+__pycache__/
+*.pyc
+.pytest_cache/
