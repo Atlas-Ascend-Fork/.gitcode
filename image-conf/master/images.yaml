@@ -33,7 +33,7 @@ global:
     ubuntu24.04:
       arm:
         lv6: ubuntu24.04_arm:lv6_v1.1145
-        smoke: ubuntu24.04_arm:pre_mindspore_A2_conda_v1.1063
+        smoke: ubuntu24.04_arm:pre_mindspore_A2_conda_v1.1064
         smoke_A3: ubuntu24.04_arm:pre_mindspore_A3_conda_v1.1053
         asnumpy: ubuntu24.04_arm:asnumpy_v1.1001
         opencode: ubuntu24.04_arm:opencode_ai_check_v1.1001
@@ -1558,30 +1558,35 @@ repos:
         ubuntu24.04_gcc15:arm:lv6
   cann-local-lm:
     os_mirror:
-      ubuntu24.04_ndk:
+      ubuntu24.04:
         x86:
+          td: cann-local-lm:td-x86-20261207
           repo: ubuntu24.04_x86_ndk:repo_20261023074923
         arm:
+          td: cann-local-lm:td-arm-20261207
           repo: ubuntu24.04_arm_ndk:repo_20261023075532
       ubuntu24.04_gcc15:
         x86:
           lv6: ubuntu24.04_x86:lv6_v2.1018
-      ubuntu24.04:
         arm:
-          smoke: ubuntu24.04_arm:pre_mindspore_A2_conda_v1.1052
+          lv6: cann-local-lm:executorch-arm-20261207
     stages:
       Compile_Ascend_X86:
-        ubuntu24.04_ndk:x86:repo
+        ubuntu24.04:x86:repo
       Compile_Ascend_ARM:
-        ubuntu24.04_ndk:arm:repo
+        ubuntu24.04:arm:repo
       Compile_TorchDelegate_X86:
-        ubuntu24.04_ndk:x86:repo
+        ubuntu24.04:x86:td
       Compile_TorchDelegate_ARM:
-        ubuntu24.04_ndk:arm:repo
+        ubuntu24.04:arm:td
+      Compile_ExecuTorchNPU_ARM:
+        ubuntu24.04_gcc15:arm:lv6
       UT_Test:
         ubuntu24.04_gcc15:x86:lv6
       UT_TorchDelegate:
-        ubuntu24.04_gcc15:x86:lv6
+        ubuntu24.04:x86:td
+      UT_ExecuTorchNPU:
+        ubuntu24.04_gcc15:arm:lv6
       Smoke_TorchDelegate_A2:
         ubuntu24.04:arm:smoke
   cannbot-dsl-dev:
