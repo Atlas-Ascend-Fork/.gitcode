@@ -58,7 +58,7 @@ def set_emptyfile_cmd(res_path, root_dir):
     return True
 
 
-def main(workspace, pr_filelist):
+def main(workspace, pr_filelist, repo_name=""):
     """门禁只需要针对修改的文件进行检查"""
     empty_total_file_tmp = os.path.join(workspace,"tmp.txt")
     empty_total_file = os.path.join(workspace, "emptyfile_Total.txt")
@@ -67,6 +67,8 @@ def main(workspace, pr_filelist):
         for file_name in file_content:
             file_name=file_name.strip()
             if file_name.endswith(".gitkeep"):
+                continue
+            if repo_name == "cann-recipes-serving" and os.path.basename(file_name) == "__init__.py":
                 continue
             file_path=os.path.join(workspace,file_name)
             if os.path.exists(file_path):
@@ -92,4 +94,5 @@ if __name__ == "__main__":
     # PR_FILELIST:pr_file的存放地址
     WORKSPACE=sys.argv[1]
     PR_FILELIST=sys.argv[2]
-    main(WORKSPACE,PR_FILELIST)
+    REPO_NAME=sys.argv[3] if len(sys.argv) > 3 else os.environ.get("REPOSITORY_NAME", "")
+    main(WORKSPACE,PR_FILELIST,REPO_NAME)

@@ -45,15 +45,27 @@ if [ -s "${decoded_list}" ]; then
             echo "Skipping .gitkeep: $decoded_line"
             continue
         fi
+        if [[ "${REPOSITORY_NAME}" == "cann-recipes-serving" ]] && \
+           [[ "$decoded_line" == "__init__.py" || "$decoded_line" == */__init__.py ]] && \
+           [[ "$file_type" =~ ^[[:space:]]*empty[[:space:]]*$ ]]; then
+            echo "Skipping empty __init__.py: $decoded_line"
+            continue
+        fi
         if [[ "${REPOSITORY_NAME}" != "cann-samples" ]] && \
            [[ "${REPOSITORY_NAME}" != "cann-learning-hub" ]] && \
            [[ "${REPOSITORY_NAME}" != "cann-recipes-docs" ]]; then
-            # 非样例仓：命中文本类型白名单放行；否则仅允许 docs/dsh 路径下的 png/jpg/ico 图片
+            # 非样例仓：命中文本类型白名单放行；否则仅允许白名单路径下的图片
             if ! echo "$file_type" | grep -qiE 'text|json|svg|ascii|utf|unicode|xml|csv|ini'; then
                 if [[ "${REPOSITORY_NAME}" == "cannbot" ]]; then
                     # cannbot 仓库：放通 docs/ 和 dsh/ 下的 png/jpg/ico
                     if ! [[ "$decoded_line" =~ ^(docs?|dsh)/([^/]*/)*[^/]*\.(png|jpg|ico|PNG|JPG|ICO)$ ]]; then
                         LOG_ERROR "Binary file not allowed in cannbot path: $decoded_line"
+                        binary_check_result=1
+                    fi
+                elif [[ "${REPOSITORY_NAME}" == "cann-recipes-serving" ]]; then
+                    # cann-recipes-serving 仓库：放通任意层级的 doc(s)/ 和 images/ 下的 png/jpg/jpeg
+                    if ! [[ "$decoded_line" =~ (^|/)(docs?|images)/([^/]*/)*[^/]*\.(png|jpg|jpeg|PNG|JPG|JPEG)$ ]]; then
+                        LOG_ERROR "Binary file not allowed in cann-recipes-serving path: $decoded_line"
                         binary_check_result=1
                     fi
                 else
@@ -78,7 +90,7 @@ fi
 rm -f "${decoded_list}" "${decoded_list}.types"
 DP_ASSERT_EQUAL "${binary_check_result}" "0" "check binary files"
 
-python3 ${SCRIPT_DIR}/check_empty_file.py ${WORKSPACE} ${WORKSPACE}/pr_filelist.txt
+python3 ${SCRIPT_DIR}/check_empty_file.py ${WORKSPACE} ${WORKSPACE}/pr_filelist.txt "${REPOSITORY_NAME}"
 DP_ASSERT_EQUAL "$?" "0" "check empty file"
 
 # md 双语检查分两组生效：
