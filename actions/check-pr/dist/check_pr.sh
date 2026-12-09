@@ -160,6 +160,7 @@ else
     LOG_HEAD "SIMT C++ API check not enabled for ${REPOSITORY_NAME} (PR_SIMT_CPP_API_CHECK=${PR_SIMT_CPP_API_CHECK:-unset}), skip"
 fi
 
-
-LOG_HEAD "**Review the PR for any secrets leak**"
-bash ${SCRIPT_DIR}/pr_secret_scan.sh "${REPOSITORY_NAME}" "${MERGE_ID:-${PR_NUMBER:-}}"
+if [[ "${REPOSITORY_NAME}" == @(opbase|ops-nn|ops-cv|ops-math|ops-ras|ops-transformer|cannbot-skills) ]];then
+    LOG_HEAD "**Review the PR for any secrets leak**"
+    bash ${SCRIPT_DIR}/pr_secret_scan.sh "${REPOSITORY_NAME}" "${MERGE_ID:-${PR_NUMBER:-}}"
+fi

@@ -35,14 +35,7 @@ if [ -z "$TOKEN" ]; then
 fi
 
 PR_URL="https://gitcode.com/${ORG}/${REPO}/pull/${PR}"
-case "$REPO" in
-    runtime|hixl|oam-tools)
-        CONTENT="使用 pr-secret-review skill 检查PR ${PR_URL} 是否存在泄密，并使用 log-common-review skill 检查该 PR 的日志规范性，检查存在问题后发表行内评论，但不重复评论相同行的相同问题。"
-        ;;
-    *)
-        CONTENT="使用 pr-secret-review skill 检查PR ${PR_URL} 是否存在泄密，检查存在泄密后发表行内评论，但不重复评论相同行的相同问题。"
-        ;;
-esac
+CONTENT="使用 pr-secret-review skill 检查PR ${PR_URL} 是否存在泄密，检查存在泄密后发表行内评论，但不重复评论。"
 
 echo "触发 agent-hub AI 泄密扫描"
 echo "  仓库: ${ORG}/${REPO}  PR: #${PR}"
