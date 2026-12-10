@@ -1603,3 +1603,16 @@ repos:
     stages:
       PreSmoke_A5:
         ubuntu24.04:x86:smoke_A5
+  cann-recipes-serving:
+    os_mirror:
+      ubuntu24.04:
+        x86:
+          ci: cann_recipes_serving_ci_x86:v20261210
+      ubuntu22.04:
+        arm:
+          ci: cann_recipes_serving_ci_arm64:v20261210
+    stages:
+      Compile_Ascend_X86:
+        ubuntu24.04:x86:ci
+      Compile_Ascend_ARM:
+        ubuntu22.04:arm:ci
