@@ -1,2 +1,3 @@
 # 清单内的仓 UT/覆盖率失败不拦截(仍生成报告), 清单外失败照常拦截
 graph-autofusion
+oam-tools
