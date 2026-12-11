@@ -43,6 +43,7 @@ PARA_KEY_CLASSIFY = "classify_rule_name"
 PARA_KEY_CHANGEFILE = "change_file"
 PARA_KEY_THRESHOLD = "threshold"
 PARA_KEY_TEST_TYPE = "test_type"
+PARA_KEY_OUTDIR = "out_dir"
 
 def get_lcov_file_from_info(info_path, work_dir, classify_name):
     """
@@ -257,12 +258,12 @@ def filter_need_cover_code(
             )
         classify_rule_list += temp_classify_rule_list
         classify_rule_list_3rd += temp_classify_rule_list_3rd
-    CI_LOG.cilog_info(
-        THIS_FILE_NAME,
-        "classify_rule_list is %s ,classify_rule_list_3rd is %s",
-        classify_rule_list,
-        classify_rule_path,
-    )
+    # CI_LOG.cilog_info(
+    #     THIS_FILE_NAME,
+    #     "classify_rule_list is %s ,classify_rule_list_3rd is %s",
+    #     classify_rule_list,
+    #     classify_rule_path,
+    # )
 
     if not classify_rule_list:
         CI_LOG.cilog_error(THIS_FILE_NAME, "classify_rule_list is empty")
@@ -439,7 +440,7 @@ def make_diff_file(
         if len(uncover_file) != 0:
             CI_LOG.cilog_error(
                 THIS_FILE_NAME, "file not found in coverage.info %s", uncover_file)
-            sys.exit(0)
+            sys.exit(1)
     CI_LOG.cilog_info(THIS_FILE_NAME, "code_path_list is %s", code_path_list)
     delete_file_list = []
     if len(code_path_list) == 0:
@@ -506,56 +507,99 @@ def zip_path(fname_path):
     change_xml.execute(zip_html_cmd)
 
 
-def get_line_coverage(html_path, addinfo_html, threshold):
+def get_line_coverage(html_path, addinfo_html):
     """
-    功能描述：获得line覆盖率数据
+    功能描述：从增量html报告中读取总行覆盖率
     参数：1.html_path:增量信息html页面路径
           2.addinfo_html:
-          3.thredhold:覆盖率门限值
-    返回值：modem侧100%覆盖，ap侧80%覆盖，返回True，ap侧否则返回不成功的指示值
+    返回值：总行覆盖率字符串, 报告中未找到时返回 "0.00%"
     异常描述
     """
-    CI_LOG.cilog_info(
-        THIS_FILE_NAME, "the html path is %s:,the html is %s:", html_path, addinfo_html
-    )
-
-    # 先对生成的增量html进行压缩，通过工程xml文件中的reportfile上传
-    add_html_path = os.path.abspath(os.path.join(html_path, ".."))
-    CI_LOG.cilog_info(THIS_FILE_NAME, "html_path is %s", add_html_path)
-    zip_path(add_html_path)
     add_info_html = os.path.join(html_path, addinfo_html)
-    if not os.path.exists(os.path.join(html_path, addinfo_html)):
-        CI_LOG.cilog_error(
-            THIS_FILE_NAME, "add_coverrage html: index.html not exists")
-        return False
-
-    CI_LOG.cilog_info(THIS_FILE_NAME, "add_info_html is %s", add_info_html)
     # 读取增量HTML内容
     with open(add_info_html, "r", encoding="utf-8") as index_html:
         index_html_content = index_html.read()
     pattern = r'<td class="headerCovTableEntry.+">(.*?)</td>'
     coverage_data = re.findall(pattern, index_html_content)
-    CI_LOG.cilog_info(
-        THIS_FILE_NAME, "line coverage_data is %s", coverage_data)
+    # CI_LOG.cilog_info(
+    #     THIS_FILE_NAME, "line coverage_data is %s", coverage_data)
     line_coverage = "0.00%"
     if len(coverage_data) > 0:
         line_coverage = coverage_data[0].replace(" ", "")
-    CI_LOG.cilog_info(THIS_FILE_NAME, "line coverage is %s", line_coverage)
-    coverage_number = int(line_coverage.split(".")[0])
+    return line_coverage
+
+
+def get_per_file_coverage_from_info(info_path):
+    """
+    功能描述：解析增量info文件，统计每个源码文件的增量行命中情况
+    参数：1.info_path：增量info文件路径
+    返回值：dict {源码文件路径: (命中行数, 总行数)}
+    异常描述：
+    """
+    per_file_data = {}
+    current_file = None
+    line_found = 0
+    line_hit = 0
+    if not os.path.isfile(info_path):
+        CI_LOG.cilog_error(
+            THIS_FILE_NAME, "info_path: %s is not exist", info_path)
+        return per_file_data
+    with open(info_path, "r", encoding="UTF-8") as info_file:
+        for each_line in info_file:
+            each_line = each_line.strip()
+            if each_line.startswith("SF:"):
+                current_file = each_line[3:].strip()
+                line_found = 0
+                line_hit = 0
+            elif each_line.startswith("DA:") and current_file is not None:
+                line_found += 1
+                da_parts = each_line[3:].split(",")
+                if len(da_parts) >= 2 and da_parts[1].strip().isdigit() \
+                        and int(da_parts[1]) > 0:
+                    line_hit += 1
+            elif each_line.startswith("end_of_record") \
+                    and current_file is not None:
+                per_file_data[current_file] = (line_hit, line_found)
+                current_file = None
+    return per_file_data
+
+
+def check_per_file_coverage(add_info_path, threshold):
+    """
+    功能描述：检查每个变更文件的增量行覆盖率是否都达到门限
+    参数：1.add_info_path：增量info文件路径 2.threshold：覆盖率门限
+    返回值：全部文件达标返回True，任一文件未达标返回False
+    异常描述：
+    """
     threshold_num = int(threshold)
-    if coverage_number >= threshold_num:
+    per_file_data = get_per_file_coverage_from_info(add_info_path)
+    if not per_file_data:
+        CI_LOG.cilog_error(
+            THIS_FILE_NAME, "no per-file coverage data in %s", add_info_path)
+        return False
+    unmet_files = []
+    for file_path, (line_hit, line_found) in sorted(per_file_data.items()):
+        if line_found == 0:
+            # 该文件无新增可执行行(如纯注释/空行)，不参与判据
+            CI_LOG.cilog_info(
+                THIS_FILE_NAME, "no executable lines changed in %s", file_path)
+            continue
+        coverage_number = line_hit * 100 // line_found
         CI_LOG.cilog_info(
+            THIS_FILE_NAME, "%s incremental line coverage is %d%% (%d/%d)",
+            file_path, coverage_number, line_hit, line_found)
+        if coverage_number < threshold_num:
+            unmet_files.append("%s: %d%% (%d/%d)" % (
+                file_path, coverage_number, line_hit, line_found))
+    if unmet_files:
+        CI_LOG.cilog_error(
             THIS_FILE_NAME,
-            "line coverage is over %d,add coverage result is succ!",
+            "files below threshold %d%%: %s",
             threshold_num,
+            unmet_files,
         )
-        return True
-    CI_LOG.cilog_info(
-        THIS_FILE_NAME,
-        "line coverage is blow %d, add coverage result is fail!",
-        threshold_num,
-    )
-    return False
+        return False
+    return True
 
 
 def addlcov_generate_info(out_dir, all_info_path):
@@ -641,6 +685,9 @@ def main():
             params_dict[PARA_KEY_TEST_TYPE] = None
     else:
         params_dict[PARA_KEY_TEST_TYPE] = None
+    # 可选的第10个参数: 增量报告输出目录, 不传时沿用按仓名的规则
+    if len(sys.argv) > 9:
+        params_dict[PARA_KEY_OUTDIR] = sys.argv[9]
     if PARA_KEY_CLASSIFY not in params_dict or PARA_KEY_PROJECT not in params_dict:
         CI_LOG.cilog_error(
             THIS_FILE_NAME, "less param calssify_rule_name or project ")
@@ -686,13 +733,17 @@ def main():
                 THIS_FILE_NAME, "Have different module: %s", classify_rule
             )
             sys.exit(-1)
-    # 如果有全量的info路径，直接使用，否则生成修改文件全量info文件
+    # 如果有全量的info路径，直接使用，否则报错退出
     if (
         PARA_KEY_INFO in params_dict
         and params_dict[PARA_KEY_INFO]
         and os.path.exists(params_dict[PARA_KEY_INFO])
     ):
         info_path = params_dict[PARA_KEY_INFO]
+    else:
+        CI_LOG.cilog_error(
+            THIS_FILE_NAME, "info_path: %s is not exist", params_dict.get(PARA_KEY_INFO))
+        sys.exit(1)
 
     # else:
     #     info_path = generate_modify_file_info(filter_path_list, proj_path)
@@ -725,6 +776,8 @@ def main():
     # component_name = os.path.abspath(proj_path).split("llt/")[-1].split("/")[0]
 
     out_dir = os.path.abspath(os.path.join(proj_path, addinfo_dir))
+    if params_dict.get(PARA_KEY_OUTDIR):
+        out_dir = os.path.abspath(params_dict[PARA_KEY_OUTDIR])
     if not os.path.exists(out_dir):
         os.makedirs(out_dir)
     work_dir = os.path.dirname(os.path.abspath(proj_path))
@@ -818,10 +871,20 @@ changed_files_list is :%s,out_dir is :%s,RC_config_value is :%s,threshold is :%s
     else:
         CI_LOG.cilog_error(THIS_FILE_NAME, "gen html file fail")
 
-    # 分析增量网页信息，压缩增量html目录，获取，输出增量结果
+    # 压缩增量html目录生成 result.zip, 用于上传
     html_path = os.path.join(out_dir, "result")
-    get_cov_result = get_line_coverage(html_path, addinfo_html, threshold)
-    if get_cov_result:
+    zip_path(out_dir)
+    report_generated = os.path.exists(os.path.join(html_path, addinfo_html))
+    if not report_generated:
+        CI_LOG.cilog_error(
+            THIS_FILE_NAME, "add_coverrage html: index.html not exists")
+    else:
+        CI_LOG.cilog_info(
+            THIS_FILE_NAME, "line coverage is %s",
+            get_line_coverage(html_path, addinfo_html))
+    # 单文件判据: 每个变更文件的增量行覆盖率都不得低于门限
+    per_file_result = check_per_file_coverage(all_add_info_path, threshold)
+    if report_generated and per_file_result:
         sys.exit(0)
     else:
         exit_code(rc_config_value)

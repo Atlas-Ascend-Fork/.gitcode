@@ -2,6 +2,7 @@
 
 GIT_TOKEN="${GIT_TOKEN:-}"
 cd "${WORKSPACE}"
+UT_COV_EXIT=0
 
 # 先拿到原始远程地址
 ORIG_URL=$(git remote get-url origin)
@@ -36,7 +37,7 @@ if [ "${COV_MODE}" = "report" ];then
         yaml_path="${WORKSPACE}/classify_rule.yaml"
     fi
     python3 count_files.py "${yaml_path}" "${UT_FIELD}" "${WORKSPACE}" "${WORKSPACE}"
-    bash generate_ut_report.sh
+    bash generate_ut_report.sh || UT_COV_EXIT=1
 else
     echo "${UT_PROCESS}"
     if [ "${UT_PROCESS}" = "ut_cov" ];then
@@ -46,15 +47,35 @@ else
           python3 count_files.py "${WORKSPACE}/classify_rule.yaml" "${UT_TYPE}" "${WORKSPACE}" "${WORKSPACE}"
       fi
       if [ "${LANGUAGE}" = "cpp" ];then
-          bash generate_ut_cov.sh "${UT_TYPE}" "${TARGET_BRANCH}" "${WORKSPACE}" True "${WORKSPACE}/cov/coverage.info" "${COVERAGE_NUM}" "${WORKSPACE}/pr_filelist_mod.txt"
-          coverage_path=$(find "${WORKSPACE}" -name "cov" | head -n1)
-          cd "${coverage_path}"
-          tar -zcf ut_cov_${UT_TYPE}.tar.gz *
-          cp -rf ut_cov_${UT_TYPE}.tar.gz "${WORKSPACE}"
+          coverage_info="${WORKSPACE}/cov/coverage.info"
+          inc_out_dir=""
+          if [ ! -f "${coverage_info}" ]; then
+              coverage_info=$(find "${WORKSPACE}" -type f -name "coverage.info" -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n1 | sed 's/^[^ ]* //')
+              [ -n "${coverage_info}" ] && inc_out_dir="$(dirname "${coverage_info}")/inc_cov"
+          fi
+          if [ -z "${coverage_info}" ]; then
+              echo "ERROR: 未找到 coverage.info(固定路径与全仓查找均未命中), 覆盖率门禁未执行, 判定为失败"
+              UT_COV_EXIT=1
+          else
+              echo "[INFO] 使用覆盖率 info: ${coverage_info}"
+              bash generate_ut_cov.sh "${UT_TYPE}" "${TARGET_BRANCH}" "${WORKSPACE}" True "${coverage_info}" "${COVERAGE_NUM}" "${WORKSPACE}/pr_filelist_mod.txt" "" "${inc_out_dir}" || UT_COV_EXIT=1
+          fi
+          if [ -n "${coverage_info}" ]; then
+              coverage_path=$(dirname "${coverage_info}")
+          else
+              coverage_path=$(find "${WORKSPACE}" -name "cov" | head -n1)
+          fi
+          if [ -d "${coverage_path}" ]; then
+              cd "${coverage_path}"
+              tar -zcf ut_cov_${UT_TYPE}.tar.gz *
+              cp -rf ut_cov_${UT_TYPE}.tar.gz "${WORKSPACE}"
+          else
+              echo "ERROR: 未找到覆盖率产出目录, 跳过打包 ut_cov_${UT_TYPE}.tar.gz"
+          fi
       elif [ "${LANGUAGE}" = "python" ];then
-          bash generate_ut_cov_python.sh
+          bash generate_ut_cov_python.sh || UT_COV_EXIT=1
       elif [ "${LANGUAGE}" = "ts" ];then
-          bash generate_ut_cov_ts.sh
+          bash generate_ut_cov_ts.sh || UT_COV_EXIT=1
       fi
     elif [ "${UT_PROCESS}" = "coverage" ];then
       cd "${WORKSPACE}"
@@ -88,3 +109,23 @@ else
       mv ./coverage.info "./coverage_${UT_TYPE}.info"
     fi
 fi
+
+# UT/覆盖率失败软失败: 当前仓名在 UT_SOFT_FAIL_REPOS 清单(空格分隔)内时不拦截
+# 仓名取 WORKSPACE 末段, 与 get_ai_inc_cov.py 的 component_name 逻辑一致
+# 清单默认取 .gitcode 仓内置配置 dist/ut_soft_fail_repos.txt, 调用方显式传参时优先
+if [ -z "${UT_SOFT_FAIL_REPOS:-}" ] && [ -f "${SCRIPT_DIR}/ut_soft_fail_repos.txt" ]; then
+    UT_SOFT_FAIL_REPOS=$(sed '/^[[:space:]]*#/d' "${SCRIPT_DIR}/ut_soft_fail_repos.txt" | tr '\n' ' ')
+fi
+repo_name=$(basename "${WORKSPACE}")
+if [ "${UT_COV_EXIT}" -ne 0 ]; then
+    case " ${UT_SOFT_FAIL_REPOS:-} " in
+        *" ${repo_name} "*)
+            echo "[ut_soft_fail] ${repo_name} 在 UT_SOFT_FAIL_REPOS 清单内, UT/覆盖率失败不拦截"
+            UT_COV_EXIT=0
+            ;;
+        *)
+            echo "[ut_hard_fail] ${repo_name} 不在 UT_SOFT_FAIL_REPOS 清单内, UT/覆盖率失败拦截"
+            ;;
+    esac
+fi
+exit "${UT_COV_EXIT}"

@@ -11,6 +11,7 @@ INC_COV="$4"
 OUTDIR="$5"
 THRESHOLD="$6"
 test_type="$8"
+INC_OUT_DIR="$9"
 if [ "${INC_COV}X" == "TrueX" ]
 then
     echo "FULL_COVERAGE_CONFIG is ${FULL_COVERAGE_CONFIG}"
@@ -34,15 +35,15 @@ then
         echo "[WARN] GIT_TOKEN 缺失，跳过基分支 fetch"
     fi
     echo "THRESHOLD is ${THRESHOLD}"
-    echo "python3 get_ai_inc_cov.py "${FULL_COVERAGE_CONFIG} ${FULL_COVERAGE_CONFIG}_llt" ${BRANCH} ${BLACKLIST} ${WORKSPACE} True ${THRESHOLD} ${OUTDIR} ${test_type}"
-    python3 get_ai_inc_cov.py "${FULL_COVERAGE_CONFIG} ${FULL_COVERAGE_CONFIG}_llt" ${BRANCH} ${BLACKLIST} ${TARGETS} True ${THRESHOLD} ${OUTDIR} ${test_type}
+    echo "python3 get_ai_inc_cov.py "${FULL_COVERAGE_CONFIG} ${FULL_COVERAGE_CONFIG}_llt" ${BRANCH} ${BLACKLIST} ${WORKSPACE} True ${THRESHOLD} ${OUTDIR} ${test_type} ${INC_OUT_DIR}"
+    python3 get_ai_inc_cov.py "${FULL_COVERAGE_CONFIG} ${FULL_COVERAGE_CONFIG}_llt" ${BRANCH} ${BLACKLIST} ${TARGETS} True ${THRESHOLD} ${OUTDIR} "${test_type}" "${INC_OUT_DIR}"
     result=`echo $?`
     echo ${result}"---------------------"
     if [[ "${result}x" == "0x" ]]
     then
         exit 0
     else
-        exit 0
+        exit 1
     fi
 else
     exit 1
