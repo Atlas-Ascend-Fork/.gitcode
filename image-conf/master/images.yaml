@@ -1264,6 +1264,10 @@ repos:
         ubuntu24.04:arm:lv6
       Compile_Ascend_ARM_ubuntu24:
         ubuntu24.04:arm:lv6
+      UT_Test:
+        ubuntu24.04:x86:lv6
+      PreSmoke_A900:
+        ubuntu24.04:arm:smoke
       API_Check:
         ubuntu24.04:x86:api_check
 
