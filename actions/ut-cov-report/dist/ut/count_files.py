@@ -140,6 +140,11 @@ def count_yaml(class_rule_path, component, component_path, field_path):
                             unrelease_path.extend(unrelease[section])
                 elif isinstance(unrelease, list):
                     unrelease_path.extend(unrelease)
+                # llt 段的 ut_filter: UT 统计时额外排除的文件/目录(与 unrelease 同作用)
+                llt = comp_val.get("llt") or {}
+                ut_filter = llt.get("ut_filter") or []
+                if isinstance(ut_filter, list):
+                    unrelease_path.extend(ut_filter)
         else:
             if component not in content:
                 component = component + f"@{component}"
@@ -148,6 +153,10 @@ def count_yaml(class_rule_path, component, component_path, field_path):
                 unrelease_path = ["*/*/test", "*/*/docs", "*/*/examples", "examples/*", "random/sim_thread_exponential/op_host/sim_thread_exponential_def.cpp"]
             else:
                 unrelease_path = content[component]["src"]["unrelease"]
+            llt = content[component].get("llt") or {}
+            ut_filter = llt.get("ut_filter") or []
+            if isinstance(ut_filter, list):
+                unrelease_path.extend(ut_filter)
     # 将读取yaml中release的内容写进责任田，如果是文件夹需要遍历文件夹再写入
     # auto_schedule的需要单独处理
     if component_origin == "ops-nn":
