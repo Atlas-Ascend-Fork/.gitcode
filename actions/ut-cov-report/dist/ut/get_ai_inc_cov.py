@@ -32,6 +32,8 @@ AP_COMPONENT_LIST = [
     "ai",
     "display",
 ]
+# 测试与示例代码目录段：这些目录下的源文件不做覆盖率插桩，不会出现在 coverage.info 中，不纳入增量覆盖率统计
+TEST_DIR_SEGMENTS = ("tests", "examples")
 
 # key
 PARA_KEY_RC = "rc_config"
@@ -180,11 +182,21 @@ def generate_info_by_file(code_path, tem_info_path, proj_path):
         i = i + 1
 
 
+def is_test_source(code_path):
+    """
+    功能描述：判断文件是否为测试或示例源文件(路径中任一目录段在 TEST_DIR_SEGMENTS 中)
+    参数：code_path:文件路径
+    返回值：是测试或示例源文件返回True，否则返回False
+    异常描述：
+    """
+    return any(segment in TEST_DIR_SEGMENTS for segment in code_path.split("/"))
+
+
 def filter_need_cover_code(
         work_dir, classify_rule_path, classify_rule_name, blacklist_path, change_file_list,
         component_name,classify_name_list, test_type=None):
     """
-    功能描述：得到需要做增量的代码，1）过滤源文件类型(c,cpp,cce,cc) 2）排除黑名单 3）过滤classify_rule 4）排除软连接
+    功能描述：得到需要做增量的代码，1）过滤源文件类型(c,cpp,cce,cc) 2）排除黑名单 3）排除测试与示例代码 4）过滤classify_rule 5）排除软连接
     参数：1.classify_rule_name:责任田中组件名称列表
           2.classify_rule_path:责任田文件路径
           3.blacklist_path:存放工程无需覆盖的文件
@@ -224,6 +236,10 @@ def filter_need_cover_code(
         | set(filtered_cce_list)
         | set(filtered_cc_list) 
         | set(filtered_h_list)) - set(proj_black_list)
+    )
+    # 过滤测试与示例源文件：这类文件不做覆盖率插桩，在 coverage.info 中必然缺失
+    filtered_black_file_list = list(
+        filter((lambda x: not is_test_source(x)), filtered_black_file_list)
     )
     CI_LOG.cilog_info(
         THIS_FILE_NAME, "filter by blacklist is %s ", filtered_black_file_list
@@ -414,7 +430,7 @@ def change_addinfo_data_from(output, code_dir):
 
 
 def make_diff_file(
-    info_path, out_dir, work_dir, filter_path_list, branch, classify_name
+    info_path, out_dir, work_dir, filter_path_list, branch, classify_name, rc_config_value
 ):
     """
     功能描述：生成代码变更信息差异文件
@@ -423,6 +439,7 @@ def make_diff_file(
           3.work_dir:工作目录
           4.filter_path_list:需要做增量覆盖率的代码列表
           5.主线分支名
+          6.rc_config_value:覆盖率拦截标记，false表示不作判据
     返回值：生成差异文件成功返回True，否则返回相应异常值
     异常描述：
     """
@@ -440,7 +457,7 @@ def make_diff_file(
         if len(uncover_file) != 0:
             CI_LOG.cilog_error(
                 THIS_FILE_NAME, "file not found in coverage.info %s", uncover_file)
-            sys.exit(1)
+            exit_code(rc_config_value)
     CI_LOG.cilog_info(THIS_FILE_NAME, "code_path_list is %s", code_path_list)
     delete_file_list = []
     if len(code_path_list) == 0:
@@ -853,6 +870,7 @@ changed_files_list is :%s,out_dir is :%s,RC_config_value is :%s,threshold is :%s
         filter_path_list,
         params_dict[PARA_KEY_BRANCH],
         component_name,
+        rc_config_value,
     )
     CI_LOG.cilog_info(THIS_FILE_NAME, "del_file_list is %s", del_file_list)
     if make_result == GENERATE_DIFF_SUCC:

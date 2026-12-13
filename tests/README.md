@@ -11,7 +11,7 @@
 | `check-pr` | 三方依赖版本比对/豁免路径、SIMT C++ API 检测/注释遮蔽、Markdown 链接/锚点解析、双语文档配对 |
 | `download-logs` | 日志 zip 解压、日志头部生成、文件名清理、时间/URL 解析 |
 | `staticcheck` | diff 新增行解析、行号范围转换 |
-| `ut-cov-report` | 分类规则列表格式转换、info 分批合并边界不丢文件、diff 状态码区分、子进程执行超时不被阻塞读取绕过 |
+| `ut-cov-report` | 分类规则列表格式转换、info 分批合并边界不丢文件、diff 状态码区分、子进程执行超时不被阻塞读取绕过、测试与示例源文件(tests、examples 目录)不进入增量覆盖率、改动文件缺覆盖率数据时退出码跟随拦截标记 |
 | `scripts/apig_sdk` | SM3 国密哈希（标准向量）、apig 签名库（urlencode/URI/QueryString/headers） |
 | `scripts` | 检查脚本仓库类型判定、PR URL 拼接 |
 

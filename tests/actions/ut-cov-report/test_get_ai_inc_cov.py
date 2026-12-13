@@ -1,4 +1,4 @@
-"""ut-cov-report get_ai_inc_cov 测试: info 分批合并不丢文件 + diff 状态码区分"""
+"""ut-cov-report get_ai_inc_cov 测试: info 分批合并不丢文件 + diff 状态码区分 + 测试与示例源文件不进入增量覆盖率 + 缺文件退出码跟随拦截标记"""
 import os
 
 import pytest
@@ -141,7 +141,71 @@ def test_make_diff_file_failure_returns_fail(tmp_path, monkeypatch, restore_cwd)
 
     result, _ = m.make_diff_file(
         str(info_path), str(tmp_path / "out"), str(work_dir),
-        ["foo.cpp"], "master", "conv")
-
+        ["foo.cpp"], "master", "conv", "true")
     assert result == m.GENERATE_DIFF_FAIL
     assert result != m.GENERATE_DIFF_SUCC
+
+
+@pytest.mark.parametrize("path, expected", [
+    ("moe/op_a/tests/ut/op_host/test_op_a.cpp", True),
+    ("tests/ut/op_host/test_op_a.cpp", True),
+    ("moe/op_a/examples/test_aclnn_op_a.cpp", True),
+    ("examples/add_example/main.cpp", True),
+    ("moe/op_a/op_host/op_a.cpp", False),
+    ("moe/op_a/tests_util/util.cpp", False),
+    ("moe/op_a/examples_util/util.cpp", False),
+])
+def test_is_test_source(path, expected):
+    """路径中含 tests 或 examples 目录段才算测试/示例源文件, tests_util 这类同前缀目录不算"""
+    assert m.is_test_source(path) is expected
+
+
+def test_filter_need_cover_code_excludes_test_sources(tmp_path, monkeypatch):
+    """只改 UT/示例的 PR: tests/ 与 examples/ 下的源文件不进入增量覆盖率名单, 业务源文件保留"""
+    work_dir = tmp_path / "ws"
+    component = "ops-transformer"
+    changed = [
+        "moe/op_a/tests/ut/op_host/test_op_a.cpp",
+        "moe/op_a/examples/test_aclnn_op_a.cpp",
+        "moe/op_a/op_host/op_a.cpp",
+        "moe/op_a/op_host/op_a.cc",
+    ]
+    for rel in changed:
+        p = work_dir / component / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("int x;\n")
+    monkeypatch.setattr(m.get_classify_rule, "get_classify_rule",
+                        lambda a, b: (0, [".cpp", ".cc"]))
+    monkeypatch.setattr(m.get_classify_rule, "get_yaml_classify_rule",
+                        lambda a, b: (0, [".cpp", ".cc"]))
+
+    ret, need_cover = m.filter_need_cover_code(
+        str(work_dir), str(tmp_path / "x_field.txt"), [component],
+        str(tmp_path / "no_blacklist.txt"), changed, component, [component])
+
+    assert ret is True
+    assert sorted(need_cover) == ["moe/op_a/op_host/op_a.cc", "moe/op_a/op_host/op_a.cpp"]
+
+
+def test_make_diff_file_empty_filter_list_skips_check(tmp_path, monkeypatch, restore_cwd):
+    """增量名单为空(如只改 UT): 直接返回 NO_NEED_TOCOVER, 不因 coverage.info 缺文件退出"""
+    monkeypatch.setattr(m, "get_lcov_file_from_info", lambda info, work_dir, name: [])
+
+    result, _ = m.make_diff_file(
+        "x.info", str(tmp_path / "out"), str(tmp_path), [], "master", "ops-transformer", "true")
+
+    assert result == m.NO_NEED_TOCOVER
+
+
+@pytest.mark.parametrize("rc_config, expected_code", [("True", -1), ("false", 0)])
+def test_make_diff_file_missing_in_coverage_follows_rc(tmp_path, monkeypatch, restore_cwd,
+                                                      rc_config, expected_code):
+    """改动文件在 coverage.info 中缺失: 拦截标记为 True 时退出 -1, 为 false 时退出 0"""
+    monkeypatch.setattr(m, "get_lcov_file_from_info", lambda info, work_dir, name: [])
+
+    with pytest.raises(SystemExit) as ei:
+        m.make_diff_file(
+            "x.info", str(tmp_path / "out"), str(tmp_path),
+            ["foo.cpp"], "master", "conv", rc_config)
+
+    assert ei.value.code == expected_code
