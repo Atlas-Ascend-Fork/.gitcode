@@ -177,11 +177,17 @@ def count_yaml(class_rule_path, component, component_path, field_path):
     # 四个算子仓的责任田剔除 *_def.cpp / *_proto.h(定义注册类文件, 无有效覆盖率)
     comp_base = component_origin.split("@")[0].replace("-", "_")
     excl_def_proto = comp_base in ("ops_nn", "ops_math", "ops_cv", "ops_transformer")
+    excl_dirs = ("tests", "build", "op_kernel")
     for paths in file_path:
         if excl_def_proto and (
             paths.endswith("_def.cpp") or paths.endswith("_proto.h")
         ):
             continue
+        if excl_def_proto:
+            entry_parts = paths.replace("\\", "/").split("/")
+            # 仅过滤算子目录直下一级: {域}/{算子}/{tests|build|op_kernel}
+            if len(entry_parts) > 2 and entry_parts[2] in excl_dirs:
+                continue
         if (
             paths.endswith(".py")
             or paths.endswith(".cc")
@@ -194,6 +200,10 @@ def count_yaml(class_rule_path, component, component_path, field_path):
             dir_path = os.path.join(component_path, paths)
             if os.path.isdir(dir_path):
                 for root, dirs, files in os.walk(dir_path):
+                    if excl_def_proto:
+                        rel_root = os.path.relpath(root, component_path)
+                        if len(rel_root.split(os.sep)) == 2:
+                            dirs[:] = [d for d in dirs if d not in excl_dirs]
                     for file in files:
                         if excl_def_proto and (
                             file.endswith("_def.cpp") or file.endswith("_proto.h")
@@ -208,7 +218,12 @@ def count_yaml(class_rule_path, component, component_path, field_path):
                         ):
                             full_path = os.path.join(root, file)
                             temp_path = full_path.split(component_path + "/", 1)
-                            release_file.append(temp_path[1] + "\n")
+                            rel = temp_path[1]
+                            if excl_def_proto:
+                                rel_parts = rel.replace("\\", "/").split("/")
+                                if len(rel_parts) > 2 and rel_parts[2] in excl_dirs:
+                                    continue
+                            release_file.append(rel + "\n")
             else:
                 continue
 
