@@ -1597,6 +1597,8 @@ repos:
         ubuntu24.04_gcc15:arm:lv6
       Smoke_TorchDelegate_A2:
         ubuntu24.04:arm:smoke
+      PreSmoke_A3_Quant:
+        ubuntu24.04:arm:smoke_A3
   cannbot-dsl-dev:
     stages:
       Compile_Ascend_X86:
