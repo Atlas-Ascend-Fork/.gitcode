@@ -174,7 +174,14 @@ def count_yaml(class_rule_path, component, component_path, field_path):
     field = os.path.join(field_path, component_origin + "_field.txt")
     release_file = []
     unreleas_file = []
+    # 四个算子仓的责任田剔除 *_def.cpp / *_proto.h(定义注册类文件, 无有效覆盖率)
+    comp_base = component_origin.split("@")[0].replace("-", "_")
+    excl_def_proto = comp_base in ("ops_nn", "ops_math", "ops_cv", "ops_transformer")
     for paths in file_path:
+        if excl_def_proto and (
+            paths.endswith("_def.cpp") or paths.endswith("_proto.h")
+        ):
+            continue
         if (
             paths.endswith(".py")
             or paths.endswith(".cc")
@@ -188,6 +195,10 @@ def count_yaml(class_rule_path, component, component_path, field_path):
             if os.path.isdir(dir_path):
                 for root, dirs, files in os.walk(dir_path):
                     for file in files:
+                        if excl_def_proto and (
+                            file.endswith("_def.cpp") or file.endswith("_proto.h")
+                        ):
+                            continue
                         if (
                             file.endswith(".py")
                             or file.endswith(".cc")
