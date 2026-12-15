@@ -176,10 +176,9 @@ def query_pr_detail(owner, repo, pr_number, token):
 
 
 def query_pr_runs(owner, repo, pr_number, token):
-    """该 PR 关联的 runs(v8, 服务端按 pull_request_id 过滤)。
-    返回 [{run_id, run_number, head_sha, status, start_time}]。
-    排序用 run_number(触发顺序, 单调递增)——start_time 在排队/取消场景下与真实触发顺序可能不一致
-    (如被取消的 run 先创建后启动, start_time 偏小但 run_number 更大, 才是真正最后一次触发)。"""
+    """该 PR 关联的 runs(v8, 服务端按 pull_request_id 过滤), 最新在前。
+    排序用 start_time(触发时间, 服务端已按时间降序返回)——run_number 在仓库编号重置
+    (如 asc-devkit 12-14 起 #11021→#22)后会失去跨周期可比性, 不能用于判最新。"""
     url = f"{API_BASE}/api/v8/repos/{owner}/{repo}/actions/runs?pull_request_id={pr_number}&per_page=100"
     status, body = api_request(url, token, "GET")
     if status != 200 or not isinstance(body, dict):
@@ -197,15 +196,16 @@ def query_pr_runs(owner, repo, pr_number, token):
                         "head_sha": r.get("head_sha") or "",
                         "status": r.get("status") or "",
                         "start_time": r.get("start_time") or 0})
-    out.sort(key=lambda x: x["run_number"], reverse=True)
+    out.sort(key=lambda x: (x["start_time"], x["run_number"]), reverse=True)
     return out
 
 
 def is_latest_run(owner, repo, pr_number, run_id, token):
-    """判断本 run 是否为该 PR 时间上最新的一次触发。返回 (是否最新, 最新run dict 或 None)。"""
+    """判断本 run 是否为该 PR 时间上最新的一次触发。返回 (是否最新, 最新run dict 或 None)。
+    仅用于日志观测, 不参与拦截决策。"""
     runs = query_pr_runs(owner, repo, pr_number, token)
     if not runs:
-        return True, None  # 查不到列表时放行(避免误拦), 由 sha 校验兜底
+        return True, None
     latest = runs[0]
     return str(latest["run_id"]) == str(run_id), latest
 
@@ -432,10 +432,11 @@ def main():
 
 def apply_label_with_guard(owner, repo, pr_number, run_id, run_detail, jobs, token, trigger_head_sha=None):
     """写结果标签前校验(issue#19: 防止旧代码 run 覆盖新 run 门禁状态):
-    ① sha 一致性: workflow 传入本次 run 触发时的 PR head(atomgit.event.pull_request.head.sha),
+    ① sha 一致性(拦截): workflow 传入本次 run 触发时的 PR head(atomgit.event.pull_request.head.sha),
        与 PR 当前 head.sha 比对; 不一致(触发后 PR 推了新提交)则不写结果标签——旧代码的验证结果
        不得代表 MR 当前代码, 同时移除残留 running;
-    ② 最新 run 校验: 本 run 非该 PR 时间上最新触发时不写标签, 由最新 run 接管(并移除 running)。"""
+    ② 是否最新 run(仅日志观测, 不拦截): run_number 编号重置后跨周期不可比, 且最新 run 会自然覆盖
+       标签, 不靠本处拦截。"""
     pr = query_pr_detail(owner, repo, pr_number, token)
     pr_head = ((pr or {}).get("head") or {}).get("sha", "") if isinstance(pr, dict) else ""
     if trigger_head_sha and pr_head:
@@ -447,18 +448,14 @@ def apply_label_with_guard(owner, repo, pr_number, run_id, run_detail, jobs, tok
             return
     elif not trigger_head_sha:
         print("  WARNING: 未获取到触发时 PR head(trigger_head_sha 为空), 跳过 sha 比对")
+    # 是否最新 run: 仅日志观测, 不拦截(issue#19 最新的 run_number 校验已移除——
+    # run_number 在仓库编号重置后跨周期不可比会误拦; 排序用 start_time, 服务端已时间降序)
     latest_ok, latest = is_latest_run(owner, repo, pr_number, run_id, token)
     if latest is not None:
-        is_latest = latest_ok
-        print(f"  最新 run 比对: 本 run={str(run_id)[:16]}, 最新 run={latest['run_id'][:16]}(status={latest['status']}), "
-              f"{'是' if is_latest else '否'}")
-    if not latest_ok and latest:
-        print(f"  本 run({str(run_id)[:12]}) 非该 PR 最新 run(最新 {latest['run_id'][:12]} status={latest['status']})")
-        print(f"  跳过结果标签写入, 由最新 run 接管门禁状态; 移除本 run 可能残留的 running 标签")
-        remove_pr_label(owner, repo, pr_number, LABEL_RUNNING, token)
-        return
-    elif latest is None:
-        print("  WARNING: 未获取到该 PR 的 runs 列表, 跳过最新 run 比对")
+        print(f"  最新 run 观测: 本 run={str(run_id)[:16]}, 最新 run={latest['run_id'][:16]}"
+              f"(#{latest['run_number']}, status={latest['status']}), {'本 run 最新' if latest_ok else '本 run 非最新(不拦截)'}")
+    else:
+        print("  WARNING: 未获取到该 PR 的 runs 列表, 跳过最新 run 观测")
     # 校验通过 → 按本 run jobs 结果写标签(apply_label_by_jobs 内会先移除 passed/failed/running 再打结果)
     apply_label_by_jobs(owner, repo, pr_number, jobs, token)
 
