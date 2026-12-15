@@ -1,0 +1,43 @@
+﻿{
+  "master": {
+    "branch": "master",
+    "CANN_CMAKE_TAG": "master-058",
+    "url": [
+      "http://",
+      "http://x",
+      "https://",
+      "https://api.gitcode.com/api/v4",
+      "https://ascend-ci.obs.cn-north-4.myhuaweicloud.com",
+      "https://ascend-ci.obs.cn-north-4.myhuaweicloud.com/${obs_path",
+      "https://example.invalid/list",
+      "https://gitcode.com/",
+      "https://gitcode.com/{}/{}.git",
+      "https://gitcode.com/{}/{}/pull/{}",
+      "https://gitcode.com/{}/{}/pulls/{}",
+      "https://gitcode.com/api/v5",
+      "https://gitcode.com/cann/cmake.git",
+      "https://gitcode.com/cann/hccl.git",
+      "https://gitcode.com/cann/hccl/issues/100",
+      "https://gitcode.com/cann/hccl/pull/1",
+      "https://gitcode.com/cann-src-third-party/json/releases/download/v$(JSON_VERSION",
+      "https://gitcode.com/HiAgent/compliance",
+      "https://gitcode.com/pre-commit-clang/mirrors-clang-format",
+      "https://gitcode.com/someone/hccl.git",
+      "https://gitcode.com/tester/hccl",
+      "https://gitcode.com/tester/hccl.git",
+      "https://gitcode.example.invalid/cann/hccl.git",
+      "https://obs.cn-north-4.myhuaweicloud.com",
+      "https://www.mpich.org/downloads/",
+      "https://www.openlibing.com/apps/pipelineDetail?pipelineId=1",
+      "https://www.openlibing.com/apps/pipelineDetail?pipelineId=1171",
+      "https://www.openlibing.com/x",
+      "https://www.open-mpi.org/software/ompi/v4.1/"
+    ],
+    "opensource_c": [
+      "add_cann_third_party(gtest)",
+      "add_cann_third_party(makeself-fetch)"
+    ],
+    "opensource_py": {},
+    "opensource_js": {}
+  }
+}

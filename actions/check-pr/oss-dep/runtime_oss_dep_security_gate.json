@@ -1,0 +1,46 @@
+﻿{
+  "master": {
+    "branch": "master",
+    "CANN_CMAKE_TAG": "master-059",
+    "url": [
+      "http://www.apache.org/licenses/LICENSE-2.0",
+      "https://api.gitcode.com/api/v5",
+      "https://apt.kitware.com/keys/kitware-archive-latest.asc",
+      "https://apt.kitware.com/ubuntu/",
+      "https://ascend-ci.obs.cn-north-4.myhuaweicloud.com/${obs_path",
+      "https://ascend-ci.obs.cn-north-4.myhuaweicloud.com/package/master/latest/aarch64/910b-testcase-9.1.0-aarch64.tar.gz",
+      "https://cann-3rd.obs.cn-north-4.myhuaweicloud.com",
+      "https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/cann/acl-compat/acl-compat_9.2.0_linux-${TARGET_ARCH}.tar.gz",
+      "https://gitcode.com",
+      "https://gitcode.com/cann/cmake.git",
+      "https://gitcode.com/cann/cmake/tree/master-059/third_party",
+      "https://gitcode.com/cann-agent/skills.git",
+      "https://gitcode.com/cann-src-third-party/abseil-cpp/releases/download/20230802.1-h0/backport-CVE-2025-0838.patch a4e4ef6fc4f4c1ed871a3472c5e650068aaadaad2adfef2c8ccb00918bb36d8c patch/backport-CVE-2025-0838.patch",
+      "https://gitcode.com/cann-src-third-party/mockcpp/releases/download/v2.7-h5/mockcpp-2.7-h5.patch 65a2aac5e8ffe1a0eb983e4455972ef70b9850d4283ea7d4cc83e3cb97e98c5e patch/mockcpp-2.7-h5.patch",
+      "https://gitcode.com/pre-commit-clang/mirrors-clang-format",
+      "https://gitee.com/ascend",
+      "https://github.com/obra/superpowers.git",
+      "https://hiascend.com/document/redirect/CannCommercialCppAppendix",
+      "https://obs.cn-north-4.myhuaweicloud.com",
+      "https://opencann-obs.obs.cn-north-4.myhuaweicloud.com/ci/rttest_data.zip",
+      "https://opencode.ai/config.json",
+      "https://raw.gitcode.com/{owner}/{repo}/raw/{sha}/{path}",
+      "https://raw.gitcode.com/cann/cmake/archive/refs/heads/master-059.tar.gz 9e59939b5c97c9498293969df22ab2dd40e450700c51f84f117d065880f40d25 cmake-master-059.tar.gz",
+      "https://tldp.org/HOWTO/pdf/C++-dlopen.pdf",
+      "https://www.hiascend.com/document/",
+      "https://www.hiascend.com/support"
+    ],
+    "opensource_c": [
+      "add_cann_third_party(boost)",
+      "add_cann_third_party(csec)",
+      "add_cann_third_party(eigen)",
+      "add_cann_third_party(gtest_shared)",
+      "add_cann_third_party(json)",
+      "add_cann_third_party(mockcpp)",
+      "add_cann_third_party(protobuf)",
+      "add_cann_third_party(seccomp)"
+    ],
+    "opensource_py": {},
+    "opensource_js": {}
+  }
+}

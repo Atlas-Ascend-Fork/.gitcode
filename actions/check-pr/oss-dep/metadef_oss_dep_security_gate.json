@@ -1,0 +1,35 @@
+﻿{
+  "master": {
+    "branch": "master",
+    "CANN_CMAKE_TAG": "master-054",
+    "url": [
+      "https://ascend.devcloud.huaweicloud.com/artifactory/cann-run-mirror/software/master",
+      "https://ascend.devcloud.huaweicloud.com/artifactory/cann-run-mirror/software/master/",
+      "https://ascend-ci.obs.cn-north-4.myhuaweicloud.com/${repo_name",
+      "https://example.com/yyy.tar.gz",
+      "https://gcc.gnu.org/bugzilla/show_bug.cgi?id=105562",
+      "https://gitcode.com/cann/cmake.git",
+      "https://gitcode.com/cann/ge/wiki/",
+      "https://gitcode.com/cann/metadef",
+      "https://gitcode.com/cann/metadef/blob/master/docs/build.md",
+      "https://gitcode.com/cann/metadef/blob/master/docs/build.md#2-%E5%AE%89%E8%A3%85%E8%BD%AF%E4%BB%B6%E5%8C%85",
+      "https://gitcode.com/cann-src-third-party/abseil-cpp/releases/download/20230802.1/abseil-cpp-20230802.1.tar.gz",
+      "https://gitcode.com/cann-src-third-party/googletest/releases/download/v1.14.0/googletest-1.14.0.tar.gz",
+      "https://gitcode.com/cann-src-third-party/makeself/releases/download/release-2.5.0-patch1.0/makeself-release-2.5.0-patch1.tar.gz",
+      "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz",
+      "https://gitcode.com/gh_mirrors/co/codespell",
+      "https://gitcode.com/gh_mirrors/ru/ruff-pre-commit",
+      "https://gitcode.com/HiAgent/compliance",
+      "https://gitcode.com/pre-commit/pre-commit-hooks",
+      "https://gitcode.com/pre-commit-clang/mirrors-clang-format",
+      "https://obs.cn-north-4.myhuaweicloud.com",
+      "https://raw.gitcode.com/cann/cmake/archive/refs/heads/${CANN_CMAKE_TAG}.tar.gz"
+    ],
+    "opensource_c": [
+      "add_cann_third_party(gtest)",
+      "add_cann_third_party(protobuf)"
+    ],
+    "opensource_py": {},
+    "opensource_js": {}
+  }
+}

@@ -1,0 +1,63 @@
+﻿{
+  "master": {
+    "branch": "master",
+    "CANN_CMAKE_TAG": "master-058",
+    "url": [
+      "http://www.apache.org/licenses/LICENSE-2.0",
+      "http://www.huawei.com",
+      "https://",
+      "https://...",
+      "https://[^",
+      "https://apt.kitware.com/keys/kitware-archive-latest.asc",
+      "https://apt.kitware.com/ubuntu/",
+      "https://asc.gitcode.com/api/SIMD-API/basic_api/cube_compute_ISASI/cube_compute_load/DataCopyPad_GMToL1.html",
+      "https://ascend-ci.obs.cn-north-4.myhuaweicloud.com/${repo_name",
+      "https://download.pytorch.org/whl/cpu",
+      "https://gitcode.com/cann/cmake.git",
+      "https://gitcode.com/cann/opbase.git",
+      "https://gitcode.com/cann/ops-nn.git",
+      "https://gitcode.com/cann/ops-nn/tree/master/torch_extension",
+      "https://gitcode.com/cann/ops-tensor.git",
+      "https://gitcode.com/cann/ops-test-kit.git",
+      "https://gitcode.com/cann-src-third-party/googletest/releases/download/v${GTEST_VERSION}/googletest-${GTEST_VERSION}.tar.gz",
+      "https://gitcode.com/cann-src-third-party/json/releases/download/v3.11.3/include.zip",
+      "https://gitcode.com/funna2000/kirin_cann_test.git",
+      "https://gitcode.com/gh_mirrors/co/codespell",
+      "https://gitcode.com/gh_mirrors/ru/ruff-pre-commit",
+      "https://gitcode.com/pre-commit/pre-commit-hooks",
+      "https://gitcode.com/pre-commit-clang/mirrors-clang-format",
+      "https://github.com/google/googletest/archive/refs/tags/release-1.11.0.tar.gz",
+      "https://obs.cn-north-4.myhuaweicloud.com",
+      "https://www.hiascend.com/support"
+    ],
+    "opensource_c": [
+      "add_cann_third_party(abseil-cpp)",
+      "add_cann_third_party(eigen)",
+      "add_cann_third_party(gtest)",
+      "add_cann_third_party(json)",
+      "add_cann_third_party(makeself-fetch)",
+      "add_cann_third_party(protobuf)"
+    ],
+    "opensource_py": {
+      "pyyaml": "*",
+      "numpy": "<2.0 || <2",
+      "decorator": "*",
+      "sympy": "*",
+      "scipy": "*",
+      "attrs": "*",
+      "psutil": "*",
+      "protobuf": "*",
+      "setuptools": ">=59.0.0",
+      "wheel": "*",
+      "build": "*",
+      "pytest": "*",
+      "tensorflow": "==2.20.0",
+      "ml-dtypes": "*",
+      "en-dtypes": ">=0.0.4",
+      "torch": "*",
+      "torch_npu": "*",
+      "ninja": "*"
+    },
+    "opensource_js": {}
+  }
+}

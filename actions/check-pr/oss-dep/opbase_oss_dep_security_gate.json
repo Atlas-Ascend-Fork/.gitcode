@@ -1,0 +1,39 @@
+﻿{
+  "master": {
+    "branch": "master",
+    "CANN_CMAKE_TAG": "master-057",
+    "url": [
+      "http://www.apache.org/licenses/LICENSE-2.0",
+      "https://apt.kitware.com/keys/kitware-archive-latest.asc",
+      "https://apt.kitware.com/ubuntu/",
+      "https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/abseil-cpp/",
+      "https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/cmake/cmake-master-053.tar.gz",
+      "https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/json/json-3.11.3.tar.gz",
+      "https://gitcode.com/cann/cmake.git",
+      "https://gitcode.com/cann-src-third-party/eigen/releases/download/5.0.0-h0.trunk/eigen-5.0.0.tar.gz",
+      "https://gitcode.com/cann-src-third-party/makeself/releases/download/",
+      "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz",
+      "https://gitee.com/ascend",
+      "https://github.com/pre-commit/mirrors-clang-format",
+      "https://obs.cn-north-4.myhuaweicloud.com",
+      "https://www.tensorflow.org/code/tensorflow/c/c_api.cc",
+      "https://www.tensorflow.org/code/tensorflow/c/c_api.h",
+      "https://www.tensorflow.org/code/tensorflow/core/framework/tensor.cc",
+      "https://www.tensorflow.org/code/tensorflow/core/framework/types.cc",
+      "https://www.tensorflow.org/code/tensorflow/core/framework/types.h",
+      "https://www.tensorflow.org/code/tensorflow/go/tensor.go",
+      "https://www.tensorflow.org/code/tensorflow/python/framework/dtypes.py",
+      "https://www.tensorflow.org/code/tensorflow/python/framework/function.py"
+    ],
+    "opensource_c": [
+      "add_cann_third_party(boost)",
+      "add_cann_third_party(eigen)",
+      "add_cann_third_party(gtest)",
+      "add_cann_third_party(json)",
+      "add_cann_third_party(mockcpp)",
+      "add_cann_third_party(protobuf)"
+    ],
+    "opensource_py": {},
+    "opensource_js": {}
+  }
+}

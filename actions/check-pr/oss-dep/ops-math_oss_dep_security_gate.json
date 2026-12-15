@@ -1,0 +1,60 @@
+﻿{
+  "master": {
+    "branch": "master",
+    "CANN_CMAKE_TAG": "master-057",
+    "url": [
+      "http://www.apache.org/licenses/LICENSE-2.0",
+      "https://apt.kitware.com/keys/kitware-archive-latest.asc",
+      "https://apt.kitware.com/ubuntu/",
+      "https://ascend-ci.obs.cn-north-4.myhuaweicloud.com/${obs_key",
+      "https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/cmake/cmake-master-049.tar.gz",
+      "https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/json/json-3.11.3.tar.gz",
+      "https://download.pytorch.org/whl/cpu",
+      "https://gitcode.com/cann/cann-spack-package.git",
+      "https://gitcode.com/cann/cmake.git",
+      "https://gitcode.com/cann/opbase.git",
+      "https://gitcode.com/cann/ops-test-kit.git",
+      "https://gitcode.com/cann-src-third-party/abseil-cpp/releases/download/",
+      "https://gitcode.com/cann-src-third-party/eigen/releases/download/5.0.0-h0.trunk/eigen-5.0.0.tar.gz",
+      "https://gitcode.com/cann-src-third-party/googletest/releases/download/v${GTEST_VERSION}/googletest-${GTEST_VERSION}.tar.gz",
+      "https://gitcode.com/cann-src-third-party/makeself/releases/download/",
+      "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz",
+      "https://gitcode.com/funna2000/kirin_cann_test.git",
+      "https://gitcode.com/gh_mirrors/co/codespell",
+      "https://gitcode.com/gh_mirrors/ru/ruff-pre-commit",
+      "https://gitcode.com/GitHub_Trending/sp/spack.git",
+      "https://gitcode.com/HiAgent/compliance",
+      "https://gitcode.com/pre-commit/pre-commit-hooks",
+      "https://gitcode.com/pre-commit-clang/mirrors-clang-format",
+      "https://gitcode.com/spack/spack-packages.git",
+      "https://github.com/google/googletest/archive/refs/tags/release-1.11.0.tar.gz",
+      "https://mirrors.huaweicloud.com/artifactory/cann-spark",
+      "https://mirrors.huaweicloud.com/artifactory/cann-spark/buildcache",
+      "https://netlib.org/cephes/",
+      "https://obs.cn-north-4.myhuaweicloud.com",
+      "https://opensource.org/licenses/BSD-3-Clause"
+    ],
+    "opensource_c": [
+      "add_cann_third_party(eigen)",
+      "add_cann_third_party(gtest)",
+      "add_cann_third_party(json)",
+      "add_cann_third_party(protobuf)"
+    ],
+    "opensource_py": {
+      "pyyaml": "*",
+      "setuptools": ">=59.0.0",
+      "wheel": ">=0.37.0",
+      "decorator": "*",
+      "sympy": "*",
+      "attrs": "*",
+      "build": "*",
+      "ninja": "*",
+      "numpy": "<2 || *",
+      "pytest": "*",
+      "tensorflow": "==2.20.0",
+      "scipy": "*",
+      "psutil": "*"
+    },
+    "opensource_js": {}
+  }
+}

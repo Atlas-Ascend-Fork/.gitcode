@@ -2,12 +2,14 @@
 """
 CANN PR 门禁检测：开源依赖与 URL 白名单检查。
 
-门禁文件：oss-dep/oss_dep_security_gate_<branch>.json（如 master 分支为
-oss-dep/oss_dep_security_gate_master.json，存于本 action 的 oss-dep/ 目录），
-由 sbom 扫描工程对各仓扫描生成，
-每仓 key 结构：branch / CANN_CMAKE_TAG / url / opensource_c /
-opensource_py / opensource_js；顶层可选 common_url 字段为公共 URL 白名单
-（公共白名单网址或网址前缀），对各受控仓统一叠加生效，命中即放行。
+门禁文件：oss-dep/<repo_name>_oss_dep_security_gate.json（仓名 + 后缀，
+如 ops-math 仓为 ops-math_oss_dep_security_gate.json，存于本 action 的
+oss-dep/ 目录），
+由 sbom 扫描工程按仓生成，文件内以分支名为 key 可登记多个分支（暂仅
+master），分支内结构：branch / CANN_CMAKE_TAG / url / opensource_c /
+opensource_py / opensource_js；公共白名单独立存放于
+oss-dep/oss_dep_security_gate_common.json 的 url 字段（公共前缀网址与
+完整网址），对各受控仓统一叠加生效，命中即放行。
 
 检测逻辑：
 1. 获取开发者提交的代码 patch（优先读取 get-pr 产出的 update_file_detail.txt，
@@ -21,15 +23,19 @@ opensource_py / opensource_js；顶层可选 common_url 字段为公共 URL 白�
    豁免路径（doc(s)/__pycache__/node_modules/.git 目录及 .md 文件，
    与门禁文件生成侧排除规则一致）的新增内容不参与检测，直接放行。
    若均未涉及，门禁直接通过。
-2. 读取目标分支对应的门禁文件，代码仓不在文件 key 中：此代码仓不作检查
-   管控，门禁通过；门禁基线的 branch 字段须与 PR 目标分支一致（缺失视为
-   不一致）才触发门禁检查，否则不触发、门禁通过。
+2. 门禁文件按仓名拆分：oss-dep/<repo_name>_oss_dep_security_gate.json
+   （仓名 + 后缀，如 ops-math 对应
+   ops-math_oss_dep_security_gate.json），文件内以分支名为 key 可登记
+   多个分支（暂仅登记 master），未登记分支不触发门禁检查、门禁通过；
+   公共白名单独立存放于 oss-dep/oss_dep_security_gate_common.json 的
+   url 字段（公共前缀网址与完整网址），对各受控仓统一叠加生效。代码仓
+   无对应门禁文件：不作检查管控，门禁通过。
 3. 代码仓受控时：
     (1) url 白名单：新增 URL 必须在 url 属性内（完全匹配或带边界字符的
-        前缀匹配），或命中门禁文件顶层 common_url 公共白名单（公共白名单
-        网址或网址前缀，对各受控仓统一叠加生效）。URL 不在 url 白名单内时，
-        若能识别为 Python/NodeJS 依赖组件 URL（pypi 项目页、whl/tgz 制品、
-        npm registry 制品等），且组件版本仍满足 opensource_py /
+        前缀匹配），或命中公共白名单 oss_dep_security_gate_common.json
+        （公共前缀网址与完整网址，对各受控仓统一叠加生效）。URL 不在 url
+        白名单内时，若能识别为 Python/NodeJS 依赖组件 URL（pypi 项目页、
+        whl/tgz 制品、npm registry 制品等），且组件版本仍满足 opensource_py /
         opensource_js 的版本约束，依然准许合入（宽范围版本放行）。
    (2) opensource_c 白名单：新增三方库引用必须在 opensource_c 属性内。
    (3) opensource_py / opensource_js 版本管控（依赖文件与脚本引入的
@@ -50,17 +56,13 @@ opensource_py / opensource_js；顶层可选 common_url 字段为公共 URL 白�
    workspace/oss-dep-gate-log/<yyyymmdd>/oss-dep-gate-check_<仓名>_
    <分支>_<PR号>.txt，由流水线 obs-upload 上传至 OBS（CANN/oss_dep_check/
     前缀，按日期分档）留档供后续使用。
-    门禁结果展示（受控仓执行检查后，展示效果对齐 SCA 官方任务面板）：
-    - 分类登记放行/拦截计数与结构化拦截明细，生成 Markdown 摘要：
-      ① 追加到 $ATOMGIT_STEP_SUMMARY（与 codecheck_gitcode.py 的
-         _write_summary 一致：runner 注入该变量，值为摘要文件路径，
-         支持 Markdown 渲染到流水线 run 页 Summary 区渲染面板；变量
-         缺失时静默跳过）；
-      ② 门禁检测未过时将面板回写 PR 评论（拦截仓显示 ❌；观察模式仓显示 ⚠️
-         且注明不作门禁拦截；GATE_PR_COMMENT=false 可关闭；token/PR 编号复用
-         action 输入透传的 GIT_TOKEN/PR_NUMBER 环境变量，端点与
-         pre-pipeline/failure-analyze 一致）。
-      展示通道异常仅告警，不影响门禁结论与退出码。
+     门禁结果展示（受控仓执行检查后，展示效果对齐 SCA 官方任务面板）：
+     - 分类登记放行/拦截计数与结构化拦截明细，生成 Markdown 摘要：
+       追加到 $ATOMGIT_STEP_SUMMARY（与 codecheck_gitcode.py 的
+          _write_summary 一致：runner 注入该变量，值为摘要文件路径，
+          支持 Markdown 渲染到流水线 run 页 Summary 区渲染面板；变量
+          缺失时静默跳过）。
+       展示通道异常仅告警，不影响门禁结论与退出码。
     脚本内部异常对拦截名单内仓库按拦截处理（fail-closed），名单外仓库放行；
    patch/门禁文件缺失等数据类失败按放行处理（fail-open，避免 CI 基础设施
    故障误伤）。
@@ -84,15 +86,19 @@ try:
 except ImportError:  # py2 兜底
     from urllib import unquote
 
-import urllib.error
-import urllib.request
-
 THIS_FILE_PATH = os.path.dirname(os.path.realpath(__file__))
 
 # 门禁文件目录：action 根目录下 oss-dep/（本脚本位于其 dist/ 子目录）
 GATE_DIR = os.path.join(os.path.dirname(THIS_FILE_PATH), 'oss-dep')
 
-GATE_FILE_PREFIX = "oss_dep_security_gate_"
+# 门禁文件命名：仓名 + 后缀，如 ops-math 仓为 ops-math_oss_dep_security_gate.json
+GATE_FILE_SUFFIX = "_oss_dep_security_gate"
+
+# 公共白名单文件（url 字段为公共前缀网址与完整网址，各受控仓统一叠加生效）
+COMMON_GATE_FILE = "oss_dep_security_gate_common.json"
+
+# 门禁文件名以仓名构造，仓名仅允许字母数字与 -_.（防路径逃逸）
+REPO_NAME_PATTERN = re.compile(r'^[A-Za-z0-9._\-]+$')
 
 # 门禁拦截仓名单：仅名单内仓库门禁检测不通过时拦截（退出码 1）；
 # 名单外受控仓库仍执行全量门禁检测与日志上传留档，但门禁放行不拦截
@@ -104,8 +110,6 @@ THIRD_PARTY_PATTERN = re.compile(
     r'add_cann_third_party\s*\(\s*["\']?([A-Za-z0-9_\-\.]+)["\']?\s*\)',
     re.IGNORECASE,
 )
-
-BRANCH_NAME_PATTERN = re.compile(r'^[A-Za-z0-9._\-]+$')
 
 # Python 依赖文件（*requirements*.txt）
 PY_REQ_FILE_RE = re.compile(r'(^|/)requirements[\w.-]*\.txt$', re.IGNORECASE)
@@ -638,8 +642,8 @@ def write_gate_log(workspace, repo_name, target_branch, verdict,
 # ---------------- 门禁结果结构化记录与展示 ----------------
 
 # 分类放行/拦截计数与结构化拦截明细：与纯文本 LOG_RECORDS 并行登记，
-# 供 build_gate_summary_md() 生成 Markdown 摘要（run 页步骤摘要面板 +
-# 检测未过时 PR 评论，展示效果对齐 SCA 官方任务面板）。
+# 供 build_gate_summary_md() 生成 Markdown 摘要（run 页步骤摘要面板，
+# 展示效果对齐 SCA 官方任务面板）。
 BLOCK_KIND_ZH = (('url', 'URL'), ('c', 'C三方库'),
                  ('py', 'Python依赖'), ('js', 'NodeJS依赖'))
 GATE_STATS = {'url': [0, 0], 'c': [0, 0], 'py': [0, 0], 'js': [0, 0]}  # [放行, 拦截]
@@ -704,65 +708,28 @@ def build_gate_summary_md(repo_name, target_branch, pr_number):
                 kind_zh[r['kind']], _md_cell(r['obj']),
                 _md_cell(r['reason']), _md_cell(r['files'])))
     lines.append('')
-    lines.append('> 门禁基线: {}{}.json ｜ 完整日志: OBS CANN/oss_dep_check/'.format(
-        GATE_FILE_PREFIX, target_branch))
+    lines.append('> 门禁基线: {}{}.json（分支 {}）｜ 公共白名单: {} ｜ '
+                  '完整日志: OBS CANN/oss_dep_check/'.format(
+                      repo_name, GATE_FILE_SUFFIX, target_branch,
+                      COMMON_GATE_FILE))
     return '\n'.join(lines)
-
-
-def get_remote_owner(workspace):
-    """从工作区 origin 远端提取目标仓 owner（PR 评论回写对象，如 cann）"""
-    try:
-        r = subprocess.run(['git', '-C', workspace, 'remote', 'get-url', 'origin'],
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
-        url = r.stdout.decode('utf-8', errors='replace').strip()
-        m = re.search(r'gitcode\.com[/:]([^/]+)/', url)
-        if m:
-            return m.group(1)
-    except Exception:
-        pass
-    return ''
-
-
-def post_pr_comment(owner, repo, pr_number, body, token, max_retries=2):
-    """写 PR 评论（端点同 pre-pipeline/failure-analyze）；返回 (http_code, resp)"""
-    url = 'https://api.gitcode.com/api/v5/repos/{}/{}/pulls/{}/comments'.format(
-        owner, repo, pr_number)
-    data = json.dumps({'body': body}).encode('utf-8')
-    last = (-1, '')
-    for _ in range(max_retries):
-        req = urllib.request.Request(url, data=data, method='POST')
-        req.add_header('Authorization', 'Bearer {}'.format(token))
-        req.add_header('Content-Type', 'application/json')
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                return resp.status, resp.read().decode('utf-8', errors='replace')
-        except urllib.error.HTTPError as e:
-            last = (e.code, e.read().decode('utf-8', errors='replace'))
-            if e.code not in (429, 500, 502):
-                break
-        except Exception as e:
-            last = (-1, str(e))
-    return last
 
 
 def publish_gate_summary(workspace, repo_name, target_branch, pr_number):
     """
-    门禁结果展示（两通道，任一失败仅告警、不影响门禁结论与退出码）：
-    ① 追加到 $ATOMGIT_STEP_SUMMARY 步骤摘要（与 codecheck_gitcode.py 的
-       _write_summary 机制一致：runner 注入该环境变量，值为摘要文件路径，
-       支持 Markdown 渲染到流水线 run 页 Summary 区；变量缺失时静默跳过）；
-    ② 门禁检测未通过时将面板回写 PR 评论（拦截仓 ❌；观察模式仓 ⚠️ 注明
-       不拦截；GATE_PR_COMMENT=false 可关闭；token 与 PR 编号复用 action
-       输入透传的 GIT_TOKEN/PR_NUMBER 环境变量）。
+    门禁结果展示：追加到 $ATOMGIT_STEP_SUMMARY 步骤摘要（与
+    codecheck_gitcode.py 的 _write_summary 机制一致：runner 注入该环境
+    变量，值为摘要文件路径，支持 Markdown 渲染到流水线 run 页 Summary 区；
+    变量缺失时静默跳过）。异常仅告警，不影响门禁结论与退出码。
     """
     try:
         md = build_gate_summary_md(repo_name, target_branch, pr_number)
     except Exception as e:
         log_warning('门禁摘要生成失败: {}（不影响门禁结论）'.format(e))
         return
-    # ① run 页步骤摘要（与 codecheck_gitcode.py 的 _write_summary 实现一致：
-    #    平台 runner 注入 ATOMGIT_STEP_SUMMARY 环境变量，值为摘要文件路径，
-    #    追加 Markdown 即在流水线 run 页 Summary 区渲染面板）
+    # run 页步骤摘要（与 codecheck_gitcode.py 的 _write_summary 实现一致：
+    # 平台 runner 注入 ATOMGIT_STEP_SUMMARY 环境变量，值为摘要文件路径，
+    # 追加 Markdown 即在流水线 run 页 Summary 区渲染面板）
     summary_env = os.environ.get('ATOMGIT_STEP_SUMMARY') \
         or os.environ.get('GITHUB_STEP_SUMMARY')
     if summary_env:
@@ -771,28 +738,7 @@ def publish_gate_summary(workspace, repo_name, target_branch, pr_number):
                 f.write(md + '\n')
             log_info('门禁摘要已追加到步骤摘要: {}'.format(summary_env))
         except Exception as e:
-            log_warning('步骤摘要追加失败: {}（平台不支持时仅走日志/PR评论）'.format(e))
-    # ② 检测未过时 PR 评论回写
-    if not BLOCK_RECORDS:
-        return
-    if os.environ.get('GATE_PR_COMMENT', 'true').lower() not in ('true', '1', 'yes'):
-        log_info('门禁结果 PR 评论回写已关闭(GATE_PR_COMMENT)，跳过')
-        return
-    token = os.environ.get('GIT_TOKEN', '').strip()
-    pr = str(pr_number or '').strip()
-    if not (token and pr):
-        log_warning('缺少 GIT_TOKEN/PR 编号，跳过门禁结果 PR 评论')
-        return
-    owner = get_remote_owner(workspace)
-    if not owner:
-        log_warning('无法从 origin 远端解析 owner，跳过门禁结果 PR 评论')
-        return
-    code, body = post_pr_comment(owner, repo_name, pr, md, token)
-    if 200 <= code < 300:
-        log_info('门禁检测结果已回写 PR#{} 评论(HTTP {})'.format(pr, code))
-    else:
-        log_warning('门禁结果 PR 评论写入失败(HTTP {}): {} —— 不影响门禁结论'
-                    .format(code, body[:200]))
+            log_warning('步骤摘要追加失败: {}（仅走日志）'.format(e))
 
 
 # ---------------- patch 获取与解析 ----------------
@@ -1234,7 +1180,7 @@ def main():
     workspace = sys.argv[1]
     repo_name = sys.argv[2]
     target_branch = sys.argv[3] or "master"
-    # PR 编号（日志文件名携带/PR 评论回写）：优先命令行参数，其次
+    # PR 编号（日志文件名携带）：优先命令行参数，其次
     # PR_NUMBER（action 输入透传）/ MERGE_ID（CI）环境变量
     pr_number = (sys.argv[4].strip() if len(sys.argv) > 4 else '')
     if not pr_number:
@@ -1270,39 +1216,33 @@ def main():
             log_info("开发者修改代码不包含URL/三方库/依赖组件，门禁通过")
         return 0
 
-    # 2. 读取门禁文件 oss_dep_security_gate_<branch>.json
-    if not BRANCH_NAME_PATTERN.match(target_branch):
-        log_warning("分支名 {} 不含可用门禁文件，门禁通过".format(target_branch))
+    # 2. 读取门禁文件 <repo_name>_oss_dep_security_gate.json（按仓名拆分，
+    #    仓名 + 后缀，如 ops-math 对应 ops-math_oss_dep_security_gate.json），
+    #    仓名非法或无对应文件则不管控
+    if not REPO_NAME_PATTERN.match(repo_name):
+        log_info("代码仓仓名 {} 非法，不作检查管控，门禁通过".format(repo_name))
         return 0
-    gate_file = os.path.join(
-        GATE_DIR, "{}{}.json".format(GATE_FILE_PREFIX, target_branch))
-    if not os.path.isfile(gate_file):
-        log_warning("门禁文件 {} 不存在，分支 {} 不作检查管控，门禁通过"
-                    .format(gate_file, target_branch))
+    repo_gate_file = os.path.join(
+        GATE_DIR, "{}{}.json".format(repo_name, GATE_FILE_SUFFIX))
+    if not os.path.isfile(repo_gate_file):
+        log_info("代码仓 {} 无门禁文件 {}，不作检查管控，门禁通过"
+                 .format(repo_name, os.path.basename(repo_gate_file)))
         return 0
 
     try:
-        with open(gate_file, "r", encoding="utf-8-sig") as f:
+        with open(repo_gate_file, "r", encoding="utf-8-sig") as f:
             gate = json.load(f)
     except Exception as e:
-        log_warning("门禁文件解析失败: {}，门禁通过".format(e))
+        log_warning("门禁文件 {} 解析失败: {}，门禁通过"
+                    .format(os.path.basename(repo_gate_file), e))
         return 0
 
-    # 3. 以代码仓为 key 查询，不在门禁文件内则不管控
-    repo_conf = gate.get(repo_name)
+    # 3. 以目标分支为 key 查询（单仓文件内以分支名为 key 可登记多个分支，
+    #    暂仅登记 master；未登记分支不触发门禁检查）
+    repo_conf = gate.get(target_branch) if isinstance(gate, dict) else None
     if not isinstance(repo_conf, dict):
-        log_info("代码仓 {} 不在门禁文件管控列表内，门禁通过".format(repo_name))
-        return 0
-
-    # 分支一致性触发条件：门禁基线 branch 字段须与 PR 目标分支一致才触发检查
-    gate_branch = str(repo_conf.get("branch") or "").strip()
-    if not gate_branch:
-        log_warning("代码仓 {} 门禁配置缺少 branch 字段，不触发门禁检查，门禁通过"
-                    .format(repo_name))
-        return 0
-    if target_branch != gate_branch:
-        log_info("门禁基线分支({})与PR目标分支({})不一致，{} 仓不触发门禁检查，"
-                 "门禁通过".format(gate_branch, target_branch, repo_name))
+        log_info("门禁文件 {} 未登记分支 {}，不触发门禁检查，门禁通过"
+                 .format(os.path.basename(repo_gate_file), target_branch))
         return 0
 
     url_entries = repo_conf.get("url") or []
@@ -1312,15 +1252,29 @@ def main():
     if not isinstance(url_entries, list) or not isinstance(c_entries, list):
         log_warning("代码仓 {} 门禁属性格式异常，门禁通过".format(repo_name))
         return 0
-    # 公共 URL 白名单：门禁文件顶层 common_url 字段（公共白名单网址或网址
-    # 前缀），对各受控仓统一叠加生效，命中即放行不拦截；格式异常时忽略
-    # 该字段（fail-open，与门禁数据类失败处理一致）
-    common_url_entries = gate.get("common_url") or []
-    if not isinstance(common_url_entries, list):
-        log_warning("门禁文件 common_url 公共白名单字段格式异常，忽略该字段")
-        common_url_entries = []
-    common_wl = [str(u).strip().lower()
-                 for u in common_url_entries if str(u).strip()]
+    # 公共 URL 白名单：oss_dep_security_gate_common.json 的 url 字段
+    # （公共前缀网址与完整网址），对各受控仓统一叠加生效，命中即放行；
+    # 文件缺失或格式异常时忽略（fail-open，与门禁数据类失败处理一致）
+    common_wl = []
+    common_gate_file = os.path.join(GATE_DIR, COMMON_GATE_FILE)
+    if os.path.isfile(common_gate_file):
+        try:
+            with open(common_gate_file, "r", encoding="utf-8-sig") as f:
+                common_conf = json.load(f)
+            common_entries = common_conf.get("url") \
+                if isinstance(common_conf, dict) else None
+            if isinstance(common_entries, list):
+                common_wl = [str(u).strip().lower()
+                             for u in common_entries if str(u).strip()]
+            else:
+                log_warning("公共白名单文件 {} url 字段格式异常，忽略该文件"
+                            .format(os.path.basename(common_gate_file)))
+        except Exception as e:
+            log_warning("公共白名单文件 {} 解析失败: {}，忽略该文件"
+                        .format(os.path.basename(common_gate_file), e))
+    else:
+        log_warning("公共白名单文件 {} 不存在，仅使用各仓门禁白名单"
+                    .format(os.path.basename(common_gate_file)))
     # 白名单条目归一化一次 + 精确匹配集合（O(1) 命中）
     url_wl = [str(u).strip().lower() for u in url_entries if str(u).strip()]
     url_wl.extend(common_wl)
@@ -1331,10 +1285,10 @@ def main():
     c_whitelist = set(normalize_third_party(t) for t in c_entries)
     py_wl = load_py_whitelist(py_conf)
     js_wl = load_js_whitelist(js_conf)
-    log_info("代码仓 {} 受控，url 白名单 {} 条（含公共白名单 common_url {} 条），"
+    log_info("代码仓 {} 受控（分支 {}），url 白名单 {} 条（含公共白名单 {} 条），"
              "opensource_c {} 条，opensource_py {} 项，opensource_js {} 项"
-             .format(repo_name, len(url_wl), len(common_wl), len(c_whitelist),
-                     len(py_wl), len(js_wl)))
+             .format(repo_name, target_branch, len(url_wl), len(common_wl),
+                     len(c_whitelist), len(py_wl), len(js_wl)))
 
     blocked = False
 
@@ -1408,7 +1362,7 @@ def main():
                 url_pass[reason] = url_pass.get(reason, 0) + 1
     log_pass_summary("URL检查", url_pass)
 
-    # 门禁结果展示（摘要文件 + run 页步骤摘要面板 + 拦截时 PR 评论）
+    # 门禁结果展示（run 页步骤摘要面板）
     publish_gate_summary(workspace, repo_name, target_branch, pr_number)
 
     if blocked:

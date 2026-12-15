@@ -1,0 +1,60 @@
+﻿{
+  "master": {
+    "branch": "master",
+    "CANN_CMAKE_TAG": "master-057",
+    "url": [
+      "http://ieeexplore.ieee.org/document/1163711/",
+      "http://www.apache.org/licenses/LICENSE-2.0",
+      "https://apt.kitware.com/keys/kitware-archive-latest.asc",
+      "https://apt.kitware.com/ubuntu/",
+      "https://ascend-ci.obs.cn-north-4.myhuaweicloud.com/${obs_path",
+      "https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/cmake/cmake-master-044.tar.gz",
+      "https://cann-3rd.obs.cn-north-4.myhuaweicloud.com/json/json-3.11.3.tar.gz",
+      "https://doi.org/10.1145/378456.378514",
+      "https://download.pytorch.org/whl/cpu",
+      "https://en.wikipedia.org/wiki/Gaussian_function",
+      "https://en.wikipedia.org/wiki/Triangle_function",
+      "https://gitcode.com/cann/cmake.git",
+      "https://gitcode.com/cann/opbase.git",
+      "https://gitcode.com/cann/ops-cv.git",
+      "https://gitcode.com/cann/ops-test-kit.git",
+      "https://gitcode.com/cann-src-third-party/abseil-cpp/releases/download/",
+      "https://gitcode.com/cann-src-third-party/eigen/releases/download/5.0.0-h0.trunk/eigen-5.0.0.tar.gz",
+      "https://gitcode.com/cann-src-third-party/googletest/releases/download/v1.14.0/googletest-1.14.0.tar.gz",
+      "https://gitcode.com/cann-src-third-party/makeself/releases/download/",
+      "https://gitcode.com/cann-src-third-party/protobuf/releases/download/v25.1/protobuf-25.1.tar.gz",
+      "https://gitcode.com/funna2000/kirin_cann_test.git",
+      "https://gitcode.com/gh_mirrors/co/codespell",
+      "https://gitcode.com/gh_mirrors/ru/ruff-pre-commit",
+      "https://gitcode.com/pre-commit/pre-commit-hooks",
+      "https://gitcode.com/pre-commit-clang/mirrors-clang-format",
+      "https://github.com/google/googletest/archive/refs/tags/release-1.11.0.tar.gz",
+      "https://mmcv.readthedocs.io/en/latest/get_started/installation.html",
+      "https://obs.cn-north-4.myhuaweicloud.com"
+    ],
+    "opensource_c": [
+      "add_cann_third_party(eigen)",
+      "add_cann_third_party(gtest)",
+      "add_cann_third_party(json)",
+      "add_cann_third_party(protobuf)"
+    ],
+    "opensource_py": {
+      "pyyaml": "*",
+      "absl-py": ">=2.0.0",
+      "jinja2": ">=3.1.0",
+      "numpy": "<2.0 || <2 || *",
+      "setuptools": ">=59.0.0",
+      "wheel": ">=0.37.0",
+      "decorator": "*",
+      "sympy": "*",
+      "attrs": "*",
+      "build": "*",
+      "pytest": "*",
+      "tensorflow": "==2.20.0",
+      "ml-dtypes": "<0.6",
+      "scipy": "*",
+      "psutil": "*"
+    },
+    "opensource_js": {}
+  }
+}

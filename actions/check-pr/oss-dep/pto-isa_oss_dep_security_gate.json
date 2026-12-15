@@ -1,0 +1,39 @@
+﻿{
+  "master": {
+    "branch": "master",
+    "CANN_CMAKE_TAG": "master-054",
+    "url": [
+      "http://container-obsfs-filesystem.obs.cn-north-4.myhuaweicloud.com/package/cann/pto-isa/version_compile/master/${CURRENT_YEAR}${CURRENT_MONTH}",
+      "http://www.w3.org/2000/svg",
+      "https://ascend-ci.obs.cn-north-4.myhuaweicloud.com/${OBS_KEY",
+      "https://gitcode.com/cann/cmake.git",
+      "https://gitcode.com/cann-src-third-party/googletest/releases/download/v1.14.0/googletest-1.14.0.tar.gz",
+      "https://gitcode.com/cann-src-third-party/json/releases/download/v3.12.0/include.zip",
+      "https://gitcode.com/gh_mirrors/co/codespell",
+      "https://gitcode.com/gh_mirrors/ru/ruff-pre-commit",
+      "https://gitcode.com/gh_mirrors/ty/typos",
+      "https://gitcode.com/pre-commit/pre-commit-hooks",
+      "https://gitcode.com/pre-commit-clang/mirrors-clang-format",
+      "https://github.com/google/googletest.git",
+      "https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip",
+      "https://github.com/sgl-project/sgl-kernel-npu",
+      "https://obs.cn-north-4.myhuaweicloud.com",
+      "https://www.hiascend.com/doc_center/source/zh/canncommercial/80RC3/devguide/appdevg/sdpdevg/atlasprogramming_12_0003.html"
+    ],
+    "opensource_c": [],
+    "opensource_py": {
+      "torch": "==2.8.0",
+      "torch-npu": "==2.8.0.post2",
+      "numpy": "==1.26.0",
+      "setuptools": "==80.9.0",
+      "wheel": "*",
+      "pyyaml": "*",
+      "expecttest": "*",
+      "decorator": "*",
+      "scipy": "*",
+      "attrs": "*",
+      "psutil": "*"
+    },
+    "opensource_js": {}
+  }
+}

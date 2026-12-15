@@ -129,10 +129,11 @@ if [ "${run_md_check}" = "true" ];then
     fi
 fi
 
-# OSS 开源依赖门禁：对 oss-dep/oss_dep_security_gate_master.json 涉及的所有
-# 代码仓开启（名单与门禁文件 key 保持一致）；其中仅 asc-devkit/ops-math 实际
-# 拦截，其余仓执行门禁检测与日志上传但不拦截（见 check_oss_dep.py）
-if [[ "${REPOSITORY_NAME}" == @(runtime|asc-devkit|hccl|hcomm|hixl|oam-tools|ge|metadef|amct|opbase|ops-cv|ops-nn|ops-transformer|ops-math|pto-as|asc-tools|atvc|graph-autofusion|pto-isa|pypto-vscode) ]]; then
+# OSS 开源依赖门禁：对 oss-dep/<repo_name>_oss_dep_security_gate.json 受控的
+# ops & toolkits 业务仓开启（名单与 oss-dep/ 门禁文件保持一致）；其中仅
+# asc-devkit/ops-math 实际拦截，其余仓执行门禁检测与日志上传但不拦截
+# （见 check_oss_dep.py）
+if [[ "${REPOSITORY_NAME}" == @(ops-cv|ops-math|ops-nn|ops-ras|ops-transformer|dvpp-dev|hixl|amct|pto-as|opbase|runtime|atvc|asc-tools|asc-devkit|metadef|ge|graph-autofusion|pto-isa|pypto|acl-extend-dev|oam-tools|hcomm|hccl|cannbot-dsl-dev) ]]; then
     LOG_HEAD "Check URL and third-party library gate"
     python3 ${SCRIPT_DIR}/check_oss_dep.py ${WORKSPACE} ${REPOSITORY_NAME} ${GIT_TARGET_BRANCH} "${MERGE_ID:-}"
     DP_ASSERT_EQUAL "$?" "0" "check URL and third-party library gate"
