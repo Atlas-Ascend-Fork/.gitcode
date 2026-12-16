@@ -1619,7 +1619,7 @@ repos:
           ci: cann_recipes_serving_ci_x86:v20261210
       ubuntu22.04:
         arm:
-          ci: cann_recipes_serving_ci_arm64:v20261210
+          ci: cann_recipes_serving_ci_arm64:v20261215-cann93
     stages:
       Compile_Ascend_X86:
         ubuntu24.04:x86:ci
