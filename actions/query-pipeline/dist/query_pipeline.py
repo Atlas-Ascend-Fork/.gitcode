@@ -435,8 +435,9 @@ def apply_label_with_guard(owner, repo, pr_number, run_id, run_detail, jobs, tok
     ① sha 一致性(拦截): workflow 传入本次 run 触发时的 PR head(atomgit.event.pull_request.head.sha),
        与 PR 当前 head.sha 比对; 不一致(触发后 PR 推了新提交)则不写结果标签——旧代码的验证结果
        不得代表 MR 当前代码, 同时移除残留 running;
-    ② 是否最新 run(仅日志观测, 不拦截): run_number 编号重置后跨周期不可比, 且最新 run 会自然覆盖
-       标签, 不靠本处拦截。"""
+    ② 最新 run(拦截): 本 run 非该 PR 时间上最新触发时不写标签, 由最新 run 接管(并移除 running)。
+       排序用 start_time(触发时间, 不受 run_number 编号重置影响); 最新 run 若为 CANCELED 等未写标签的
+       run, 最坏情况本 PR 标签暂停更新, 用户重新触发一次即可恢复(可接受)。"""
     pr = query_pr_detail(owner, repo, pr_number, token)
     pr_head = ((pr or {}).get("head") or {}).get("sha", "") if isinstance(pr, dict) else ""
     if trigger_head_sha and pr_head:
@@ -448,14 +449,17 @@ def apply_label_with_guard(owner, repo, pr_number, run_id, run_detail, jobs, tok
             return
     elif not trigger_head_sha:
         print("  WARNING: 未获取到触发时 PR head(trigger_head_sha 为空), 跳过 sha 比对")
-    # 是否最新 run: 仅日志观测, 不拦截(issue#19 最新的 run_number 校验已移除——
-    # run_number 在仓库编号重置后跨周期不可比会误拦; 排序用 start_time, 服务端已时间降序)
+    # 是否最新 run(拦截): 排序用 start_time, 不受 run_number 编号重置影响
     latest_ok, latest = is_latest_run(owner, repo, pr_number, run_id, token)
     if latest is not None:
-        print(f"  最新 run 观测: 本 run={str(run_id)[:16]}, 最新 run={latest['run_id'][:16]}"
-              f"(#{latest['run_number']}, status={latest['status']}), {'本 run 最新' if latest_ok else '本 run 非最新(不拦截)'}")
-    else:
-        print("  WARNING: 未获取到该 PR 的 runs 列表, 跳过最新 run 观测")
+        print(f"  最新 run 比对: 本 run={str(run_id)[:16]}, 最新 run={latest['run_id'][:16]}"
+              f"(#{latest['run_number']}, status={latest['status']}), {'是' if latest_ok else '否'}")
+    if not latest_ok and latest:
+        print(f"  本 run({str(run_id)[:12]}) 非该 PR 最新 run, 跳过结果标签写入, 由最新 run 接管; 移除残留 running")
+        remove_pr_label(owner, repo, pr_number, LABEL_RUNNING, token)
+        return
+    elif latest is None:
+        print("  WARNING: 未获取到该 PR 的 runs 列表, 跳过最新 run 比对(放行)")
     # 校验通过 → 按本 run jobs 结果写标签(apply_label_by_jobs 内会先移除 passed/failed/running 再打结果)
     apply_label_by_jobs(owner, repo, pr_number, jobs, token)
 

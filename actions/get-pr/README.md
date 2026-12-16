@@ -11,7 +11,7 @@
 | `workspace` | 是 | 代码工作目录（已检出的仓库根目录） |
 | `target_branch` | 是 | 对比基准分支 |
 | `owner` | 否 | 仓库所属组织/用户 |
-| `repo` | 仓库名称 |
+| `repo` | 否 | 仓库名称 |
 | `pr_number` | 否 | PR 编号 |
 | `git_token` | 否 | 私有仓库访问 token，公开仓库无需传入 |
 
