@@ -18,6 +18,10 @@ inputs:
   token:
     description: 'GitCode 个人访问令牌'
     required: true
+  status_token:
+    description: '查询专用令牌(如 GIT_STATUS_TOKEN): 查询类 GET 用它, 写标签用 token; 未传回退 token'
+    required: false
+    default: ''
   json:
     description: '输出原始 JSON'
     required: false

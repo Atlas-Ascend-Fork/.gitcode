@@ -378,6 +378,9 @@ def main():
     parser.add_argument("--run-id", help="流水线运行 ID")
     parser.add_argument("--url", help="流水线页面 URL（与 owner/repo/run-id 二选一）")
     parser.add_argument("--token", required=True, help="GitCode 个人访问令牌")
+    parser.add_argument("--status-token", default="",
+                        help="查询专用令牌(如 GIT_STATUS_TOKEN): 查询类 GET(run/jobs/PR详情/runs列表)用它, 写标签用 --token; "
+                             "未传入时回退 --token(单令牌兼容)")
     parser.add_argument("--json", action="store_true", help="输出原始 JSON")
     parser.add_argument("--pr-number", default=None, help="PR 编号，传入后根据任务执行结果打标签")
     parser.add_argument("--apply-label", action="store_true", help="是否执行打标签逻辑")
@@ -392,8 +395,10 @@ def main():
     elif not all([args.owner, args.repo, args.run_id]):
         parser.error("请提供 --url 或同时提供 --owner --repo --run-id")
 
-    run_detail = query_run_detail(args.owner, args.repo, args.run_id, args.token)
-    jobs_data = query_jobs(args.owner, args.repo, args.run_id, args.token)
+    status_token = args.status_token or args.token
+
+    run_detail = query_run_detail(args.owner, args.repo, args.run_id, status_token)
+    jobs_data = query_jobs(args.owner, args.repo, args.run_id, status_token)
 
     if args.json:
         print("=== Run Detail ===")
@@ -427,18 +432,20 @@ def main():
         print("  前置拦截(仅 PreBuild_pipeline 失败: 权限拒绝/PR冲突), 跳过标签翻转, 保留最近一次合法门禁终态")
     elif args.apply_label and args.pr_number:
         apply_label_with_guard(args.owner, args.repo, args.pr_number, args.run_id,
-                               run_detail, jobs, args.token, args.trigger_head_sha)
+                               run_detail, jobs, args.token, args.trigger_head_sha, status_token)
 
 
-def apply_label_with_guard(owner, repo, pr_number, run_id, run_detail, jobs, token, trigger_head_sha=None):
+def apply_label_with_guard(owner, repo, pr_number, run_id, run_detail, jobs, token, trigger_head_sha=None, status_token=None):
     """写结果标签前校验(issue#19: 防止旧代码 run 覆盖新 run 门禁状态):
     ① sha 一致性(拦截): workflow 传入本次 run 触发时的 PR head(atomgit.event.pull_request.head.sha),
        与 PR 当前 head.sha 比对; 不一致(触发后 PR 推了新提交)则不写结果标签——旧代码的验证结果
        不得代表 MR 当前代码, 同时移除残留 running;
     ② 最新 run(拦截): 本 run 非该 PR 时间上最新触发时不写标签, 由最新 run 接管(并移除 running)。
        排序用 start_time(触发时间, 不受 run_number 编号重置影响); 最新 run 若为 CANCELED 等未写标签的
-       run, 最坏情况本 PR 标签暂停更新, 用户重新触发一次即可恢复(可接受)。"""
-    pr = query_pr_detail(owner, repo, pr_number, token)
+       run, 最坏情况本 PR 标签暂停更新, 用户重新触发一次即可恢复(可接受)。
+    token: 写标签用(原 GIT_TOKEN); status_token: 查询用(GIT_STATUS_TOKEN, 未传回退 token)。"""
+    qtok = status_token or token
+    pr = query_pr_detail(owner, repo, pr_number, qtok)
     pr_head = ((pr or {}).get("head") or {}).get("sha", "") if isinstance(pr, dict) else ""
     if trigger_head_sha and pr_head:
         same = trigger_head_sha == pr_head
@@ -450,7 +457,7 @@ def apply_label_with_guard(owner, repo, pr_number, run_id, run_detail, jobs, tok
     elif not trigger_head_sha:
         print("  WARNING: 未获取到触发时 PR head(trigger_head_sha 为空), 跳过 sha 比对")
     # 是否最新 run(拦截): 排序用 start_time, 不受 run_number 编号重置影响
-    latest_ok, latest = is_latest_run(owner, repo, pr_number, run_id, token)
+    latest_ok, latest = is_latest_run(owner, repo, pr_number, run_id, qtok)
     if latest is not None:
         print(f"  最新 run 比对: 本 run={str(run_id)[:16]}, 最新 run={latest['run_id'][:16]}"
               f"(#{latest['run_number']}, status={latest['status']}), {'是' if latest_ok else '否'}")

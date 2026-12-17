@@ -25689,6 +25689,7 @@ const fs = __importStar(__nccwpck_require__(9896));
 async function run() {
     try {
         const token = core.getInput('token', { required: true });
+        const statusToken = core.getInput('status_token');
         const owner = core.getInput('owner');
         const repo = core.getInput('repo');
         const runId = core.getInput('run_id');
@@ -25703,6 +25704,9 @@ async function run() {
             throw new Error(`脚本不存在: ${scriptPath}`);
         }
         const args = ['query_pipeline.py', '--token', token];
+        if (statusToken) {
+            args.push('--status-token', statusToken);
+        }
         if (url) {
             args.push('--url', url);
         }

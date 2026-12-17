@@ -17,6 +17,7 @@ jobs:
           repo: ${{ env.repo_name }}
           run_id: ${{ atomgit.workflow_run_id }}
           token: ${{ secrets.GIT_TOKEN }}
+          status_token: ${{ secrets.GIT_STATUS_TOKEN }}
           pr_number: ${{ env.MERGE_ID }}
           apply_label: ${{ vars.APPLY_LABEL }}
           trigger_head_sha: ${{ atomgit.event.pull_request.head.sha }}
