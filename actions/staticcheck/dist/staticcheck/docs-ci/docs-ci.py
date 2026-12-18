@@ -15,7 +15,7 @@ import sc_public_module as git_diff
 # 当前模块日志对象
 logger = logging.getLogger(__name__)
 # 拦截项
-LANJIE_TOOLS = ['StaticCheck_link_validity', 'StaticCheck_resource_existence', 'StaticCheck_tag_closed', "StaticCheck_compliance"]
+LANJIE_TOOLS = ['StaticCheck_markdownlint', 'StaticCheck_link_validity', 'StaticCheck_resource_existence', 'StaticCheck_tag_closed', "StaticCheck_compliance"]
 MAX_PRINT_NUM = 10
 CHECK_TYPE_LST = ["StaticCheck_markdownlint", "StaticCheck_tag_closed", "StaticCheck_link_validity", "StaticCheck_resource_existence", "StaticCheck_codespell", "StaticCheck_compliance"]
 CD = {
