@@ -81,11 +81,29 @@ async function run() {
         }
         console.log(`拉取分支：${ciBranch}（使用 ci 仓库分支脚本）`);
         console.log(`仓库名：${repoName}`);
+        const cloneEnv = Object.assign({}, process.env);
+        const cloneArgs = ['clone', '-b', ciBranch, CI_REPO_URL, 'cann-ci', '--depth', '1'];
         if (token) {
-            execFileSync('git', ['config', '--global', `url.https://cann-robot:${token}@gitcode.com/.insteadOf`, 'https://gitcode.com/']);
+            // 凭证只作用于本次 clone，不写入 ~/.gitconfig：优先走 GIT_CONFIG_* 环境变量（Git >= 2.31，
+            // 不进命令行参数），旧版本 Git 不识别该环境变量，退回 -c
+            const insteadOfKey = `url.https://cann-robot:${token}@gitcode.com/.insteadOf`;
+            const insteadOfValue = 'https://gitcode.com/';
+            cloneEnv.GIT_TERMINAL_PROMPT = '0';
+            const ver = execFileSync('git', ['--version'], { encoding: 'utf-8' });
+            const vm = ver.match(/git version (\d+)\.(\d+)/);
+            const major = vm ? Number.parseInt(vm[1], 10) : 0;
+            const minor = vm ? Number.parseInt(vm[2], 10) : 0;
+            if (major > 2 || (major === 2 && minor >= 31)) {
+                const idx = Number.parseInt(cloneEnv.GIT_CONFIG_COUNT || '0', 10) || 0;
+                cloneEnv.GIT_CONFIG_COUNT = String(idx + 1);
+                cloneEnv[`GIT_CONFIG_KEY_${idx}`] = insteadOfKey;
+                cloneEnv[`GIT_CONFIG_VALUE_${idx}`] = insteadOfValue;
+            } else {
+                cloneArgs.unshift('-c', `${insteadOfKey}=${insteadOfValue}`);
+            }
         }
         try {
-            execFileSync('git', ['clone', '-b', ciBranch, CI_REPO_URL, 'cann-ci', '--depth', '1'], { stdio: 'inherit', timeout: CLONE_TIMEOUT_MS });
+            execFileSync('git', cloneArgs, { stdio: 'inherit', timeout: CLONE_TIMEOUT_MS, env: cloneEnv });
         } catch (e) {
             console.log(`::warning::分支 ${ciBranch} 拉取失败（请检查 opencann/.gitcode 上是否存在该分支、token 是否有权限、网络是否超时），本次使用默认上传的脚本`);
             return;

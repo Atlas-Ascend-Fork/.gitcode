@@ -9,6 +9,7 @@ common:
   - .agent
   - docs/en/api
   - docs/en/guide
+  - .gitcode
 
 asc-devkit:
   '*':
@@ -278,3 +279,11 @@ catlass:
     - experimental
     - AGENTS.md
     - CLAUDE.md
+
+cannbot-dsl:
+  'master':
+    - docs/zh/api
+    - docs/zh/guide
+    - docs/en/api
+    - docs/en/guide
+    - skill

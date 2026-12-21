@@ -8,7 +8,8 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 #
-# pr_secret_scan.sh — 触发 agent-hub AI 泄密扫描，发送完触发请求即退出（agent 异步检视，结果以行内评论发表在 PR 上）
+# pr_secret_scan.sh — 触发 agent-hub AI 泄密扫描，发送完触发请求即退出（agent 异步检视，结果以行内评论发表在 PR 上，
+#                     并由 agent 使用 flowscope-report skill 将扫描结果上报 FlowScope）
 # 入参: $1 仓库名; $2 PR 编号; 环境变量 AGENT_HUB_TOKEN / AGENT_HUB_URL / GIT_TOKEN（预留）
 
 set -e
@@ -43,6 +44,9 @@ case "$REPO" in
         CONTENT="使用 pr-secret-review skill 检查PR ${PR_URL} 是否存在泄密，检查存在泄密后发表行内评论，但不重复评论相同行的相同问题。"
         ;;
 esac
+
+# agent 扫描完成后经 flowscope-report skill 上报 FlowScope（需在 agent-hub 会话环境配置 FLOWSCOPE_URL / FLOWSCOPE_API_KEY）
+CONTENT="${CONTENT}扫描完成后，使用 flowscope-report skill 将本次扫描结果（scan_pr_secrets.py --json 的结果文件与 Markdown 扫描报告）上报 FlowScope。"
 
 echo "触发 agent-hub AI 泄密扫描"
 echo "  仓库: ${ORG}/${REPO}  PR: #${PR}"

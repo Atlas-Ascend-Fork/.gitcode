@@ -66,15 +66,28 @@ async function run() {
         const m = comment.match(/^\/?compile@([A-Za-z0-9._-]+)\s*$/);
         if (m) ciBranch = m[1];
         let repoUrl, cloneBranch;
+        const cloneEnv = Object.assign({}, process_1.default.env);
+        const cloneConfigArgs = [];
         if (ciBranch) {
             repoUrl = "https://gitcode.com/opencann/.gitcode.git";
             cloneBranch = ciBranch;
             if (token) {
-                (0, child_process_1.execFileSync)('git', [
-                    'config', '--global',
-                    `url.https://cann-robot:${token}@gitcode.com/.insteadOf`,
-                    'https://gitcode.com/'
-                ]);
+                const insteadOfKey = `url.https://cann-robot:${token}@gitcode.com/.insteadOf`;
+                const insteadOfValue = 'https://gitcode.com/';
+                cloneEnv.GIT_TERMINAL_PROMPT = '0';
+                const ver = (0, child_process_1.execFileSync)('git', ['--version'], { encoding: 'utf-8' });
+                const vm = ver.match(/git version (\d+)\.(\d+)/);
+                const major = vm ? Number.parseInt(vm[1], 10) : 0;
+                const minor = vm ? Number.parseInt(vm[2], 10) : 0;
+                if (major > 2 || (major === 2 && minor >= 31)) {
+                    const idx = Number.parseInt(cloneEnv.GIT_CONFIG_COUNT || '0', 10) || 0;
+                    cloneEnv.GIT_CONFIG_COUNT = String(idx + 1);
+                    cloneEnv[`GIT_CONFIG_KEY_${idx}`] = insteadOfKey;
+                    cloneEnv[`GIT_CONFIG_VALUE_${idx}`] = insteadOfValue;
+                }
+                else {
+                    cloneConfigArgs.push('-c', `${insteadOfKey}=${insteadOfValue}`);
+                }
             }
             console.log(`拉取分支：${ciBranch}（使用 ci 仓库分支配置）`);
         }
@@ -91,7 +104,15 @@ async function run() {
             cloneArgs.push('-b', cloneBranch);
         }
         cloneArgs.push(repoUrl, cloneDir, '--depth', '1');
-        (0, child_process_1.execFileSync)('git', cloneArgs, { stdio: 'inherit' });
+        try {
+            (0, child_process_1.execFileSync)('git', cloneConfigArgs.concat(cloneArgs), { stdio: 'inherit', env: cloneEnv });
+        }
+        catch (e) {
+            // -c 兜底时凭证在命令行参数里，execFileSync 的报错会原样回显命令，不能让它进日志
+            if (!cloneConfigArgs.length)
+                throw e;
+            throw new Error(`git clone 失败，退出码：${e.status}`);
+        }
         // 1. 优先当前分支配置
         const branchYamlRel = `image-conf/${target_branch}/images.yaml`;
         const branchYamlFull = path_1.default.join(cloneDir, branchYamlRel);
