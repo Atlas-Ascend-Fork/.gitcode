@@ -1,4 +1,6 @@
-"""pre-pipeline 纯逻辑测试: 触发者黑名单 / 权限校验"""
+"""pre-pipeline 纯逻辑测试: 触发者黑名单 / 权限校验 / API 标签清理"""
+import sys
+
 import pre_pipeline as p
 
 
@@ -80,3 +82,55 @@ def test_permission_non_member_block(monkeypatch):
     ok, reason = p.check_push_permission("cann", "x", "bob", "alice", "tok")
     assert ok is False
     assert "非仓库成员" in reason
+
+
+# ---- main: API 标签清理 ----
+def _mock_main(monkeypatch, apply_label="true"):
+    calls = {"batch": [], "remove": [], "add": []}
+    monkeypatch.setattr(p, "is_blocklisted", lambda actor, blocklist: False)
+    monkeypatch.setattr(p, "check_push_permission", lambda *args: (True, ""))
+    monkeypatch.setattr(p, "check_pr_conflict", lambda *args: (True, ""))
+    monkeypatch.setattr(p, "post_pr_comment", lambda *args, **kwargs: True)
+    monkeypatch.setattr(p, "remove_pr_labels_batch",
+                        lambda *args: calls["batch"].append(args))
+    monkeypatch.setattr(p, "remove_pr_label",
+                        lambda *args: calls["remove"].append(args))
+    monkeypatch.setattr(p, "add_pr_label",
+                        lambda *args: calls["add"].append(args))
+    monkeypatch.setattr(sys, "argv", [
+        "pre_pipeline.py",
+        "--owner", "cann",
+        "--repo", ".gitcode",
+        "--pr_number", "297",
+        "--token", "tok",
+        "--apply_label", apply_label,
+        "--actor", "alice",
+        "--pr_author", "alice",
+    ])
+    p.main()
+    return calls
+
+
+def test_main_removes_api_labels_individually(monkeypatch):
+    calls = _mock_main(monkeypatch)
+    assert calls["batch"] == [
+        ("cann", ".gitcode", 297, [p.LABEL_PASS, p.LABEL_FAIL], "tok"),
+    ]
+    assert [call[3] for call in calls["remove"]] == [p.LABEL_API_PASS, p.LABEL_API_FAILED]
+    assert [call[3] for call in calls["add"]] == [p.LABEL_RUNNING]
+
+
+def test_main_does_not_batch_remove_api_labels(monkeypatch):
+    calls = _mock_main(monkeypatch)
+    assert p.LABEL_API_PASS not in calls["batch"][0][3]
+    assert p.LABEL_API_FAILED not in calls["batch"][0][3]
+
+
+def test_remove_api_label_absent_is_ok(monkeypatch):
+    monkeypatch.setattr(p, "api_request", lambda *args, **kwargs: (404, "not found"))
+    assert p.remove_pr_label("cann", ".gitcode", 297, p.LABEL_API_PASS, "tok") is True
+
+
+def test_main_apply_label_false_skips_label_ops(monkeypatch):
+    calls = _mock_main(monkeypatch, apply_label="false")
+    assert calls == {"batch": [], "remove": [], "add": []}

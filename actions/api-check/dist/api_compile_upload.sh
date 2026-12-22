@@ -20,7 +20,10 @@ python /home/api-doc/APIInfoGenTool/ops_analyser.py \
   --mode full \
   --driver_path="/home/jenkins/opensource" \
   --diff_file update_file_detail.txt \
-  --pathcheck_api_url http://10.0.0.193:10001/api/scan/path
+  --pathcheck_api_url http://10.0.0.193:10001/api/scan/path \
+  --pattern_api_url http://10.0.0.193:10001/api/scan/regulate/list \
+  --enhanced_api_url http://10.0.0.193:10001/api/scan/scan \
+  --py_scan_api_url http://10.0.0.193:10001/api/scan/config
 
 python /home/api-doc/APIInfoGenTool/uploadData.py \
   -o /home/api_result \

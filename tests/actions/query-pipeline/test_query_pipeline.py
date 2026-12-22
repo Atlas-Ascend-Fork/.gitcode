@@ -1,4 +1,7 @@
 """query-pipeline 纯逻辑测试: 门禁标签判定 / 前置拦截 / sha 守卫 / 工具函数"""
+import io
+import zipfile
+
 import query_pipeline as q
 
 
@@ -77,6 +80,207 @@ def test_parse_url_job():
     owner, repo, rid = q.parse_url("https://gitcode.com/CANN/ops-nn/actions/runs/abc123/jobs/456")
     assert (owner, repo) == ("CANN", "ops-nn")
     assert rid == "abc123"
+
+
+# ---- api-check 日志与级别解析 ----
+def _api_job(job_id="1", status="COMPLETED", identifier="JOB_api_check", name="api-check"):
+    return {"id": job_id, "status": status, "identifier": identifier, "name": name}
+
+
+def _mock_log_download(monkeypatch, logs, calls=None):
+    def fake_download(owner, repo, run_id, job_id, token):
+        if calls is not None:
+            calls.append((owner, repo, run_id, job_id, token))
+        return logs.get(str(job_id))
+
+    monkeypatch.setattr(q, "download_job_log", fake_download)
+
+
+def test_extract_log_text_plain():
+    assert q.extract_log_text(b"line1\nAPI_CHECK_LEVEL=warn") == "line1\nAPI_CHECK_LEVEL=warn"
+
+
+def test_extract_log_text_empty():
+    assert q.extract_log_text(b"") == ""
+    assert q.extract_log_text(None) == ""
+
+
+def test_extract_log_text_zip():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("b.log", "second")
+        zf.writestr("a.log", "first")
+    assert q.extract_log_text(buf.getvalue()) == "first\nsecond"
+
+
+def test_extract_log_text_invalid_utf8_is_replaced():
+    assert "\uFFFD" in q.extract_log_text(b"\xff")
+
+
+def test_find_api_check_jobs_variants():
+    jobs = [
+        _api_job("1", identifier="JOB_api_check_1"),
+        _api_job("2", identifier="JOB_api-check-2"),
+        _api_job("3", identifier="other", name="API_CHECK"),
+        _api_job("4", identifier="other", name="api-check"),
+        _api_job("5", identifier="JOB_Compile_0", name="Compile"),
+    ]
+    assert [job["id"] for job in q.find_api_check_jobs(jobs)] == ["1", "2", "3", "4"]
+
+
+def test_find_api_check_jobs_no_match():
+    assert q.find_api_check_jobs([_api_job("1", identifier="JOB_Compile_0", name="Compile")]) == []
+
+
+def test_read_api_check_level_no_api_jobs(monkeypatch):
+    calls = []
+    _mock_log_download(monkeypatch, {}, calls)
+    assert q.read_api_check_level("cann", ".gitcode", "run", [
+        _api_job("1", identifier="JOB_Compile_0", name="Compile"),
+    ], "tok") == ""
+    assert calls == []
+
+
+def test_read_api_check_level_skips_failed_api_job(monkeypatch):
+    calls = []
+    _mock_log_download(monkeypatch, {"1": b"API_CHECK_LEVEL=warn"}, calls)
+    jobs = [
+        _api_job("1", status="FAILED"),
+        _api_job("2", status="COMPLETED"),
+    ]
+    assert q.read_api_check_level("cann", ".gitcode", "run", jobs, "tok") == ""
+    assert calls == []
+
+
+def test_read_api_check_level_skips_job_without_id(monkeypatch):
+    calls = []
+    _mock_log_download(monkeypatch, {"1": b"API_CHECK_LEVEL=warn"}, calls)
+    assert q.read_api_check_level("cann", ".gitcode", "run", [_api_job(None)], "tok") == ""
+    assert calls == []
+
+
+def test_read_api_check_level_missing_log(monkeypatch):
+    _mock_log_download(monkeypatch, {}, None)
+    assert q.read_api_check_level("cann", ".gitcode", "run", [_api_job("1")], "tok") == ""
+
+
+def test_read_api_check_level_missing_marker(monkeypatch):
+    _mock_log_download(monkeypatch, {"1": b"no marker here"}, None)
+    assert q.read_api_check_level("cann", ".gitcode", "run", [_api_job("1")], "tok") == ""
+
+
+def test_read_api_check_level_last_marker_wins(monkeypatch):
+    _mock_log_download(monkeypatch, {"1": b"API_CHECK_LEVEL=warn\nAPI_CHECK_LEVEL=info"}, None)
+    assert q.read_api_check_level("cann", ".gitcode", "run", [_api_job("1")], "tok") == "info"
+
+
+def test_read_api_check_level_case_insensitive(monkeypatch):
+    _mock_log_download(monkeypatch, {"1": b"api_check_level=WARN"}, None)
+    assert q.read_api_check_level("cann", ".gitcode", "run", [_api_job("1")], "tok") == "warn"
+
+
+def test_read_api_check_level_warn_has_priority(monkeypatch):
+    calls = []
+    _mock_log_download(monkeypatch, {
+        "1": b"API_CHECK_LEVEL=info",
+        "2": b"API_CHECK_LEVEL=warn",
+    }, calls)
+    jobs = [_api_job("1"), _api_job("2")]
+    assert q.read_api_check_level("cann", ".gitcode", "run-1", jobs, "tok") == "warn"
+    assert calls == [
+        ("cann", ".gitcode", "run-1", "1", "tok"),
+        ("cann", ".gitcode", "run-1", "2", "tok"),
+    ]
+
+
+def test_read_api_check_level_error_and_warn_returns_warn(monkeypatch):
+    _mock_log_download(monkeypatch, {
+        "1": b"API_CHECK_LEVEL=error",
+        "2": b"API_CHECK_LEVEL=warn",
+    }, None)
+    assert q.read_api_check_level("cann", ".gitcode", "run", [_api_job("1"), _api_job("2")], "tok") == "warn"
+
+
+def test_read_api_check_level_error(monkeypatch):
+    _mock_log_download(monkeypatch, {"1": b"API_CHECK_LEVEL=info\nAPI_CHECK_LEVEL=error"}, None)
+    assert q.read_api_check_level("cann", ".gitcode", "run", [_api_job("1")], "tok") == "error"
+
+
+def test_read_api_check_level_from_zip_log(monkeypatch):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("job.log", "API_CHECK_LEVEL=warn\n")
+    _mock_log_download(monkeypatch, {"1": buf.getvalue()}, None)
+    assert q.read_api_check_level("cann", ".gitcode", "run", [_api_job("1")], "tok") == "warn"
+
+
+# ---- apply_label_by_jobs: CI 标签与 API 标签 ----
+def _mock_apply_label(monkeypatch, api_level, jobs):
+    calls = {"batch": [], "remove": [], "add": [], "read": []}
+
+    def fake_read(owner, repo, run_id, run_jobs, token):
+        calls["read"].append((owner, repo, run_id, token, len(run_jobs)))
+        return api_level
+
+    monkeypatch.setattr(q, "read_api_check_level", fake_read)
+    monkeypatch.setattr(q, "remove_pr_labels_batch",
+                        lambda *args: calls["batch"].append(args))
+    monkeypatch.setattr(q, "remove_pr_label",
+                        lambda *args: calls["remove"].append(args))
+    monkeypatch.setattr(q, "add_pr_label",
+                        lambda *args: calls["add"].append(args))
+    q.apply_label_by_jobs("cann", ".gitcode", 297, jobs, "tok", "run-1")
+    return calls
+
+
+def test_apply_label_warn_adds_api_failed(monkeypatch):
+    calls = _mock_apply_label(monkeypatch, "warn", [_api_job("1")])
+    assert calls["read"] == [("cann", ".gitcode", "run-1", "tok", 1)]
+    assert calls["batch"] == [
+        ("cann", ".gitcode", 297, [q.LABEL_PASS, q.LABEL_FAIL, q.LABEL_RUNNING], "tok"),
+    ]
+    assert [call[3] for call in calls["remove"]] == [q.LABEL_API_PASS, q.LABEL_API_FAILED]
+    assert [call[3] for call in calls["add"]] == [q.LABEL_PASS, q.LABEL_API_FAILED]
+
+
+def test_apply_label_info_adds_api_pass(monkeypatch):
+    calls = _mock_apply_label(monkeypatch, "info", [_api_job("1")])
+    assert [call[3] for call in calls["add"]] == [q.LABEL_PASS, q.LABEL_API_PASS]
+
+
+def test_apply_label_error_does_not_add_api_label(monkeypatch):
+    calls = _mock_apply_label(monkeypatch, "error", [_api_job("1")])
+    assert [call[3] for call in calls["add"]] == [q.LABEL_PASS]
+    assert [call[3] for call in calls["remove"]] == [q.LABEL_API_PASS, q.LABEL_API_FAILED]
+
+
+def test_apply_label_no_api_level_does_not_add_api_label(monkeypatch):
+    calls = _mock_apply_label(monkeypatch, "", [_api_job("1")])
+    assert [call[3] for call in calls["add"]] == [q.LABEL_PASS]
+
+
+def test_apply_label_ci_failure_and_api_info_are_independent(monkeypatch):
+    calls = _mock_apply_label(monkeypatch, "info", [_api_job("1", status="FAILED")])
+    assert [call[3] for call in calls["add"]] == [q.LABEL_FAIL, q.LABEL_API_PASS]
+
+
+def test_apply_label_neutral_jobs_do_not_fail_ci(monkeypatch):
+    calls = _mock_apply_label(monkeypatch, "info", [_api_job("1", status="SKIPPED")])
+    assert [call[3] for call in calls["add"]] == [q.LABEL_PASS, q.LABEL_API_PASS]
+
+
+def test_apply_label_without_pr_number_skips(monkeypatch):
+    calls = {"batch": [], "remove": [], "add": [], "read": []}
+    monkeypatch.setattr(q, "read_api_check_level",
+                        lambda *args: calls["read"].append(args) or "")
+    monkeypatch.setattr(q, "remove_pr_labels_batch",
+                        lambda *args: calls["batch"].append(args))
+    monkeypatch.setattr(q, "remove_pr_label",
+                        lambda *args: calls["remove"].append(args))
+    monkeypatch.setattr(q, "add_pr_label",
+                        lambda *args: calls["add"].append(args))
+    q.apply_label_by_jobs("cann", ".gitcode", 0, [_api_job("1")], "tok", "run-1")
+    assert calls == {"batch": [], "remove": [], "add": [], "read": []}
 
 
 # ---- query_pr_runs: 服务端过滤 + start_time 排序 ----
@@ -161,7 +365,7 @@ def _setup_guard_mocks(monkeypatch, pr_head="same_head_abc", runs=None):
     state = {"labels": [], "removed": [], "warnings": []}
     monkeypatch.setattr(q, "query_pr_detail", lambda o, r, pr, t: {"head": {"sha": pr_head}})
     monkeypatch.setattr(q, "is_latest_run", lambda o, r, pr, run_id, t: (True, {"run_id": run_id, "run_number": 1, "status": "COMPLETED"}))
-    monkeypatch.setattr(q, "apply_label_by_jobs", lambda o, r, pr, jobs, t: state["labels"].append("write"))
+    monkeypatch.setattr(q, "apply_label_by_jobs", lambda o, r, pr, jobs, t, run_id=None: state["labels"].append("write"))
     monkeypatch.setattr(q, "remove_pr_label", lambda o, r, pr, lbl, t: state["removed"].append(lbl))
     monkeypatch.setattr(q, "LABEL_RUNNING", "ci-pipeline-running")
     return state

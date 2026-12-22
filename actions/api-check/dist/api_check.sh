@@ -17,6 +17,9 @@ with open('/tmp/api_check_output.txt', 'r') as file:
     out_result = json.load(file)
 
 data = out_result.get('data', None)
+raw_level = ""
+if isinstance(data, dict):
+    raw_level = str(data.get('level', '')).strip().lower()
 all_messages = []
 
 def resolve(data):
@@ -63,6 +66,18 @@ status, status_icon, current_level = resolve(data)
 block_violations = block_category_violations(all_messages or (data or {}).get('messages'))
 if block_violations:
     status, status_icon, current_level = "fail", "❌", "error"
+
+print(f"API_CHECK_LEVEL={current_level}")
+
+
+def write_step_output(**values):
+    output_path = os.environ.get("ATOMGIT_OUTPUT", "")
+    if not output_path:
+        return
+    with open(output_path, "a", encoding="utf-8") as f:
+        for key, value in values.items():
+            f.write(f"{key}={value}\n")
+
 
 if data:
     all_messages = data.get('messages', [])
@@ -111,6 +126,12 @@ if summary_path and status == "fail":
 
     with open(summary_path, "a", encoding="utf-8") as f:
         f.write("\n".join(summary_lines) + "\n")
+
+write_step_output(
+    level=current_level,
+    data_level=raw_level,
+    status=status,
+)
 
 # error -> 失败退出(非零), warn/info -> 成功退出(0)
 sys.exit(1 if current_level == "error" else 0)

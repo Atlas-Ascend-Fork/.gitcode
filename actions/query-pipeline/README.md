@@ -7,7 +7,7 @@
 - 查询流水线整体状态（workflow 名称、分支、PR、触发者、运行时间）
 - 列出所有 Job 的执行结果（名称、状态、耗时）
 - 列出失败的 Job 供进一步排查
-- 根据 PR 编号和任务执行结果自动打标签（存在非成功任务打 `ci-pipeline-failed`，全部成功或中性打 `ci-pipeline-passed`）；写标签前做 sha 一致性 + 最新 run 校验，防旧代码/旧 run 覆盖门禁状态
+- 根据 PR 编号和任务执行结果自动打标签（流水线门禁打 `ci-pipeline-passed` / `ci-pipeline-failed`；API 检查打 `api-check-pass` / `api-check-failed`）；写标签前做 sha 一致性 + 最新 run 校验，防旧代码/旧 run 覆盖门禁状态
 
 ## 输入参数
 
@@ -31,6 +31,7 @@
 | --- | --- | --- |
 | 获取流水线运行详情 | GET | `/api/v8/repos/{owner}/{repo}/actions/runs/{run_id}` |
 | 获取 Job 列表 | GET | `/api/v8/repos/{owner}/{repo}/actions/runs/{run_id}/jobs` |
+| 下载 Job 日志 | GET | `/api/v8/repos/{owner}/{repo}/actions/runs/{run_id}/jobs/{job_id}/download_log` |
 | 获取 PR 详情(head.sha) | GET | `/api/v5/repos/{owner}/{repo}/pulls/{pr_number}` |
 | 获取 runs 列表(最新 run 判定, 按 PR 过滤) | GET | `/api/v8/repos/{owner}/{repo}/actions/runs?pull_request_id={pr}&per_page=100` |
 | 获取 PR 标签列表 | GET | `/api/v5/repos/{owner}/{repo}/pulls/{pr_number}/labels` |
@@ -55,13 +56,19 @@
 当 `apply_label` 为 `true` 且传入 `pr_number` 时，脚本在查询各任务执行结果后自动执行：
 
 1. 统计所有任务的执行状态
-2. 先移除全部 CI 标签（`ci-pipeline-passed`、`ci-pipeline-failed`、`ci-pipeline-running`）
-3. 判定**非成功任务**：`status` 既不在成功集合（`COMPLETED`/`SUCCEEDED`/`SUCCESS`）也不在中性集合（`SKIPPED`/`IGNORED`）的 Job，均视为非成功——含 `FAILED`/`FAILURE`/`INIT`（下游未启动）/`CANCELED`/`RUNNING` 等
-4. 存在非成功任务 → 打 `ci-pipeline-failed`；全部为成功或中性（SKIPPED/IGNORED）→ 打 `ci-pipeline-passed`
+2. 从 `api-check` 任务日志中读取 `API_CHECK_LEVEL=<level>` 标记
+3. 先移除全部 CI 标签（`ci-pipeline-passed`、`ci-pipeline-failed`、`ci-pipeline-running`），并逐个移除 `api-check-pass`、`api-check-failed` 标签
+4. 判定**非成功任务**：`status` 既不在成功集合（`COMPLETED`/`SUCCEEDED`/`SUCCESS`）也不在中性集合（`SKIPPED`/`IGNORED`）的 Job，均视为非成功——含 `FAILED`/`FAILURE`/`INIT`（下游未启动）/`CANCELED`/`RUNNING` 等
+5. 存在非成功任务 → 打 `ci-pipeline-failed`；全部为成功或中性（SKIPPED/IGNORED）→ 打 `ci-pipeline-passed`
+6. `api-check` 任务成功且日志级别为 `warn` → 打 `api-check-failed`；为 `info` → 打 `api-check-pass`；`error`、日志缺失或任务未成功时不打 API 标签
 
 > 注意：`INIT`（下游因前置失败未启动）与 `CANCELED` 也算非成功，有任一即打 `ci-pipeline-failed`；仅 `SKIPPED`/`IGNORED` 不影响 `passed` 判定。
 
 **例外（v1.3.0）**：判定为 `preblocked`（仅 `PreBuild_pipeline` 失败）时**跳过打标签**——不写 `ci-pipeline-failed` 也不写 `ci-pipeline-passed`，保留 PR 最近一次合法触发终态（issue#534：无权限用户评论 `/compile` 不应重置已通过的 CI 门禁标签）。
+
+**API 检查标签（v1.4.0）**：`api-check` 在日志中输出 `API_CHECK_LEVEL=warn|info|error`。`query-pipeline` 仅在该任务成功时读取日志并添加 `api-check-failed` 或 `api-check-pass`；任务失败、跳过或日志不可用时保持无 API 标签，避免误报。
+
+> `api-check-pass`、`api-check-failed` 需要提前在目标仓库创建。
 
 **写结果标签前校验（v1.4.0, issue#19）**：防止"旧代码 run 覆盖新 run 门禁状态"（如触发后 PR 推新提交，旧 run 的 Test_finish 把 `ci-pipeline-passed` 写回，或用旧代码结果代表 MR 当前状态）。写标签前两道校验，任一不通过即不写结果标签并移除残留 `ci-pipeline-running`：
 

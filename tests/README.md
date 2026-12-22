@@ -6,8 +6,9 @@
 
 | 模块 | 测试内容 |
 | --- | --- |
-| `query-pipeline` | 门禁标签判定（passed/failed/preblocked）、前置拦截识别（issue#534）、时间/URL 解析 |
-| `pre-pipeline` | 触发者黑名单（大小写不敏感/逗号分隔）、权限校验（PR作者/push/维护者放通、read/非成员拦截） |
+| `query-pipeline` | 门禁标签判定（passed/failed/preblocked）、前置拦截识别（issue#534）、api-check 日志级别解析/API 标签、时间/URL 解析 |
+| `pre-pipeline` | 触发者黑名单（大小写不敏感/逗号分隔）、权限校验（PR作者/push/维护者放通、read/非成员拦截）、API 标签清理 |
+| `api-check` | 校验级别判定、`API_CHECK_LEVEL` 输出、步骤输出参数、确定性违例强制拦截 |
 | `check-pr` | 三方依赖版本比对/豁免路径、SIMT C++ API 检测/注释遮蔽、Markdown 链接/锚点解析、双语文档配对 |
 | `download-logs` | 日志 zip 解压、日志头部生成、文件名清理、时间/URL 解析 |
 | `staticcheck` | diff 新增行解析、行号范围转换 |
@@ -36,6 +37,7 @@ tests/
 ├── actions/
 │   ├── query-pipeline/                # test_query_pipeline.py
 │   ├── pre-pipeline/                  # test_pre_pipeline.py
+│   ├── api-check/                     # test_api_check.py
 │   ├── check-pr/                      # test_check_oss_dep / test_check_simt_cpp_api /
 │   │                                  # test_check_markdown_links / test_check_md_files
 │   ├── download-logs/                 # test_download_logs.py

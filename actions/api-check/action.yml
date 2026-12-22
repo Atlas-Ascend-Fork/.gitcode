@@ -1,6 +1,6 @@
 name: 'api-check'
 author: 'CANN'
-version: '1.0.0'
+version: '1.1.0'
 description: 'API 文档生成上报与 PR 接口校验'
 inputs:
   org_name:
@@ -24,6 +24,13 @@ inputs:
   target_branch:
     description: PR目标分支，compile模式必填
     required: false
+outputs:
+  level:
+    description: 有效校验级别，已包含确定性违例强制拦截的结果：error/warn/info
+  data_level:
+    description: 服务端原始 data.level：error/warn/info，缺失时为空
+  status:
+    description: 校验结果：pass/fail
 
 
 runs:
