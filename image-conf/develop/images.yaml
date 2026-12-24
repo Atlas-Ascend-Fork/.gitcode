@@ -23,17 +23,17 @@ global:
         lv6_last: ubuntu20.04.05_x86:lv6_v1.1035
     ubuntu24.04:
       arm:
-        lv6: ubuntu24.04_arm:lv6_v1.1148
-        smoke: ubuntu24.04_arm:pre_mindspore_A2_conda_v1.1067
+        lv6: ubuntu24.04_arm:lv6_v1.1150
+        smoke: ubuntu24.04_arm:pre_mindspore_A2_conda_v1.1068
       x86:
-        lv6: ubuntu24.04_x86:lv6_v1.1168
-        smoke_A5: ubuntu24.04_x86:pre_mindspore_A5_conda_v1.1018
+        lv6: ubuntu24.04_x86:lv6_v1.1169
+        smoke_A5: ubuntu24.04_x86:pre_mindspore_A5_conda_v1.1019
         xla_npu: ubuntu_npu:v1.0
     ubuntu24.04_gcc15:
       arm:
-        lv6: ubuntu24.04_arm:lv6_v2.1036
+        lv6: ubuntu24.04_arm:lv6_v2.1037
       x86:
-        lv6: ubuntu24.04_x86:lv6_v2.1037
+        lv6: ubuntu24.04_x86:lv6_v2.1038
     ubuntu22.04:
       x86:
         asnumpy: ubuntu22.04_x86:v1.0
