@@ -16,8 +16,6 @@ asc-devkit:
     - docs/zh/api
     - docs/zh/guide
     - docs/zh/vitepress
-    - docs/api
-    - docs/guide
     - .agent
     - .claude
     - .codex
@@ -215,15 +213,9 @@ asc-comm:
   'master':
     - docs/zh/api
     - docs/zh/guide
-    - docs/zh/programming_model
-    - docs/zh/index.md
     - docs/en/api
     - docs/en/guide
-    - docs/en/programming_model
-    - docs/en/index.md
-    - docs/en/experimental
     - docs/zh/experimental
-    - AGENTS.md
   '9.3.0-beta.1':
     - docs/zh/api
     - docs/zh/guide
