@@ -47,7 +47,7 @@ global:
         boost_component_2: atb_version_build_arm:latest
       x86:
         lv6: ubuntu24.04_x86:lv6_v1.1169
-        smoke_A5: ubuntu24.04_x86:pre_mindspore_A5_conda_v1.1019
+        smoke_A5: ubuntu24.04_x86:pre_mindspore_A5_conda_v1.1020
         xla_npu: ubuntu_npu:v1.0
         asnumpy: ubuntu24.04_x86:asnumpy_v1.1002
         lv6_monitor: ubuntu24.04_x86:lv6_v1.1152
