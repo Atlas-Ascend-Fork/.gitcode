@@ -1,0 +1,103 @@
+global:
+  os_mirror:
+    ubuntu20.04:
+      arm:
+        lv1: ubuntu20.04.05_arm:lv1_v1.1003
+        lv2: ubuntu20.04.05_arm:lv2_v1.1011
+        lv3: ubuntu20.04.05_arm:lv3_v1.1114
+        lv4: ubuntu20.04.05_arm:lv4_v1.1109
+        lv5: ubuntu20.04.05_arm:lv5_v1.1110
+        lv6: ubuntu20.04.05_arm:lv6_v1.1092
+        smoke: ubuntu20.04.05_arm:mindspore_v1.1041
+        smoke_A3: ubuntu20.04.05_arm:mindspore_A3_v1.1041
+        lv6_monitor: ubuntu20.04.05_arm:lv6_v1.1067
+        lv6_monitor_9_0_0: ubuntu20.04.05_arm:lv6_v1.1089
+        boost_component: ubuntu:20.04.arm.cann_20260429060022
+        boost_component_cann920: ubuntu:20.04.arm.cann920_260828
+        boost_component_cann920_v2: ubuntu:20.04.arm.cann920.261019
+        boost_component_cann920_v3: ubuntu:20.04.arm.cann920.261214
+        boost_component_cann920_310P_v2: ubuntu:20.04.arm.cann920.310p.261019_v2
+        boost_component_cann920_310P_v3: ubuntu:20.04.arm.cann920.310P.261214
+      x86:
+        lv1: ubuntu20.04.05_x86:lv1_v1.1003
+        lv2: ubuntu20.04.05_x86:lv2_v1.1010
+        lv3: ubuntu20.04.05_x86:lv3_v1.1126
+        lv4: ubuntu20.04.05_x86:lv4_v1.1111
+        lv5: ubuntu20.04.05_x86:lv5_v1.1111
+        lv6: ubuntu20.04.05_x86:lv6_v1.1095
+        lv6_monitor: ubuntu20.04.05_x86:lv6_v1.1069
+        lv6_monitor_9_0_0: ubuntu20.04.05_x86:lv6_v1.1092
+        boost_component: ubuntu:20.04.x86.cann_20260429060022
+        boost_component_cann920_v2: ubuntu:20.04.x86.cann920.261019
+        boost_component_cann920_v3: ubuntu:20.04.x86.cann920.261214
+    ubuntu22.04:
+      x86:
+        dsl_ut: ascend-catlass-dsl:latest
+    ubuntu24.04:
+      arm:
+        lv6: ubuntu24.04_arm:lv6_v1.1150
+        smoke: ubuntu24.04_arm:pre_mindspore_A2_conda_v1.1068
+        smoke_A3: ubuntu24.04_arm:pre_mindspore_A3_conda_v1.1057
+        asnumpy: ubuntu24.04_arm:asnumpy_v1.1001
+        opencode: ubuntu24.04_arm:opencode_ai_check_v1.1001
+        lv6_monitor: ubuntu24.04_arm:lv6_v1.1134
+        lv6_monitor_9.2.0_beta.2: ubuntu24.04_arm:lv6_v1.1122
+        boost_component: ubuntu:24.04.CANN900.arm.260730
+        shmem_component: ubuntu24.04_arm:compute_lv6_v1.1026
+        boost_component_2: atb_version_build_arm:latest
+      x86:
+        lv6: ubuntu24.04_x86:lv6_v1.1169
+        smoke_A5: ubuntu24.04_x86:pre_mindspore_A5_conda_v1.1020
+        xla_npu: ubuntu_npu:v1.0
+        asnumpy: ubuntu24.04_x86:asnumpy_v1.1002
+        lv6_monitor: ubuntu24.04_x86:lv6_v1.1152
+        lv6_monitor_9.2.0_beta.2: ubuntu24.04_x86:lv6_v1.1132
+        boost_component_2: atb_version_build_x86:latest
+    openeuler24.03:
+      arm:
+        lv6: openeuler24.03_arm:lv6_v1.1049
+      x86:
+        lv6: openeuler24.03_x86:lv6_v1.1049
+    ubuntu24.04_gcc15:
+      arm:
+        lv6: ubuntu24.04_arm:lv6_v2.1037
+      x86:
+        lv6: ubuntu24.04_x86:lv6_v2.1038
+gray_global:
+  os_mirror:
+    ubuntu20.04:
+      arm:
+        lv1: ubuntu20.04.05_arm:lv1_v1.1003
+        lv2: ubuntu20.04.05_arm:lv2_v1.1011
+        lv3: ubuntu20.04.05_arm:lv3_v1.1080
+        lv4: ubuntu20.04.05_arm:lv4_v1.1076
+        lv5: ubuntu20.04.05_arm:lv5_v1.1077
+        lv6: ubuntu20.04.05_arm:lv6_v1.1051
+      x86:
+        lv1: ubuntu20.04.05_x86:lv1_v1.1003
+        lv2: ubuntu20.04.05_x86:lv2_v1.1010
+        lv3: ubuntu20.04.05_x86:lv3_v1.1085
+        lv4: ubuntu20.04.05_x86:lv4_v1.1077
+        lv5: ubuntu20.04.05_x86:lv5_v1.1078
+        lv6: ubuntu20.04.05_x86:lv6_v1.1052
+    ubuntu24.04:
+      arm:
+        lv1: ubuntu24.04_arm:lv6_v1.1019
+        lv2: ubuntu24.04_arm:lv6_v1.1019
+        lv3: ubuntu24.04_arm:lv6_v1.1019
+        lv4: ubuntu24.04_arm:lv6_v1.1019
+        lv5: ubuntu24.04_arm:lv6_v1.1019
+        lv6: ubuntu24.04_arm:lv6_v1.1019
+      x86:
+        lv1: ubuntu24.04_x86:lv6_v1.1019
+        lv2: ubuntu24.04_x86:lv6_v1.1019
+        lv3: ubuntu24.04_x86:lv6_v1.1019
+        lv4: ubuntu24.04_x86:lv6_v1.1019
+        lv5: ubuntu24.04_x86:lv6_v1.1019
+        lv6: ubuntu24.04_x86:lv6_v1.1019
+
+repos:
+  mat-chem-sim-pred:
+    stages:
+      Compile_Ascend_ARM:
+        ubuntu24.04_gcc15:arm:lv6
