@@ -1636,4 +1636,17 @@ repos:
         ubuntu24.04:arm:smoke
       PreSmoke_A5:
         ubuntu24.04:x86:smoke_A5
-      
+  fin-recipes:
+    stages:
+      Compile_Ascend_X86_ubuntu24:
+        ubuntu24.04_gcc15:x86:lv6
+      Compile_Ascend_ARM_ubuntu24:
+        ubuntu24.04_gcc15:arm:lv6
+      UT_Test:
+        ubuntu24.04_gcc15:x86:lv6
+      PreSmoke_A900:
+        ubuntu24.04:arm:smoke
+      PreSmoke_A3:
+        ubuntu24.04:arm:smoke_A3
+      PreSmoke_A5:
+        ubuntu24.04:x86:smoke_A5
