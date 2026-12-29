@@ -1636,6 +1636,14 @@ repos:
         ubuntu24.04:arm:smoke
       PreSmoke_A5:
         ubuntu24.04:x86:smoke_A5
+  atlasplatform:
+    stages:
+      Compile_Ascend_ARM:
+        ubuntu20.04:arm:boost_component_cann920_v2
+      API_Check:
+        ubuntu24.04_gcc15:x86:lv6
+      UT_Test:
+        ubuntu20.04:arm:boost_component_cann920_v2
   fin-recipes:
     stages:
       Compile_Ascend_X86_ubuntu24:
