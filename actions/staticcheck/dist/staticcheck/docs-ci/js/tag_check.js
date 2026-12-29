@@ -1,11 +1,17 @@
+// SPDX-License-Identifier: CANN-2.0
 const fs = require('fs');
 const path = require('path');
 
 class TagChecker {
-  constructor(configPath, mdFilePath, outputPath, repoName) {
+  constructor(configPath, mdFilePath, totalJsonPath, repoName) {
     this.config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    // npu 取值单源化：唯一数据源为 references/npus.json（npu_mapping 的取值集合），
+    // 兼容保留 this.config.npus 数组形态供校验逻辑使用
+    if (!this.config.npus && this.config.npu_mapping) {
+      this.config.npus = Object.values(this.config.npu_mapping);
+    }
     this.mdFilePath = mdFilePath;
-    this.outputPath = outputPath;
+    this.totalJsonPath = path.resolve(totalJsonPath);
     this.repoName = repoName;
     this.errors = [];
     this.tags = [];
@@ -19,7 +25,7 @@ class TagChecker {
       unmatched_start: '请确保每个开始标记都有对应的结束标记，检查标记是否正确闭合',
       mismatched_id: '请确保开始标记和结束标记的ID序号保持一致',
       duplicate_end: '请删除重复的结束标记，确保每个标记只闭合一次',
-      invalid_npu: '请使用配置文件中定义的有效NPU值，参考npus.json配置文件',
+      invalid_npu: '请使用配置文件中定义的有效NPU值，参考references/npus.json配置文件',
       npu_hierarchy: '请确保子标记的npu必须是父标记npu的子集',
       invalid_ref_format: '请确保位置标签格式为 <!-- @ref: 仓名/res/.../xx_res.md#idxxxxx -->',
       invalid_ref_repo: '请确保位置标签中的仓名与文档所在仓一致',
@@ -51,12 +57,6 @@ class TagChecker {
   }
 
   checkFile() {
-    const resultFile = path.join(this.outputPath, 'tag_check_result.json');
-
-    if (fs.existsSync(resultFile)) {
-      fs.unlinkSync(resultFile);
-    }
-
     // 识别路径类型并收集文件
     let mdFiles = [];
     if (fs.statSync(this.mdFilePath).isFile()) {
@@ -67,14 +67,14 @@ class TagChecker {
 
     // 读取排除列表
     let excludeList = [];
-    // const excludeFilePath = path.join(__dirname, '..', 'assets', 'exclude-files.json');
-    // try {
-    //   if (fs.existsSync(excludeFilePath)) {
-    //     excludeList = JSON.parse(fs.readFileSync(excludeFilePath, 'utf8'));
-    //   }
-    // } catch (e) {
-    //   // 无法读取排除列表，跳过排除逻辑
-    // }
+    const excludeFilePath = path.join(__dirname, '..', 'assets', 'exclude-files.json');
+    try {
+      if (fs.existsSync(excludeFilePath)) {
+        excludeList = JSON.parse(fs.readFileSync(excludeFilePath, 'utf8'));
+      }
+    } catch (e) {
+      // 无法读取排除列表，跳过排除逻辑
+    }
 
     // 过滤白名单文件
     mdFiles = mdFiles.filter(filePath => {
@@ -108,80 +108,114 @@ class TagChecker {
     });
 
     const results = this.formatResults();
-    fs.writeFileSync(resultFile, JSON.stringify(results, null, 2), 'utf8');
+
+    // 无论是否有问题都落盘：零问题时写入 []（或保持既有内容），
+    // 保证"检查成功"与"结果文件存在"一致，聚合方不至将清洁文档误判为 skipped
+    // 确保总JSON文件的父目录存在
+    const parentDir = path.dirname(this.totalJsonPath);
+    if (!fs.existsSync(parentDir)) {
+      fs.mkdirSync(parentDir, { recursive: true });
+    }
+
+    // 读取总JSON文件：文件存在且非空 → 解析为数组；否则从空数组开始
+    let existingResults = [];
+    if (fs.existsSync(this.totalJsonPath)) {
+      const fileContent = fs.readFileSync(this.totalJsonPath, 'utf8').trim();
+      if (fileContent) {
+        try {
+          existingResults = JSON.parse(fileContent);
+        } catch (e) {
+          existingResults = [];
+        }
+      }
+    }
+
+    // 合并：追加本次检查结果
+    const merged = [...existingResults, ...results];
+    fs.writeFileSync(this.totalJsonPath, JSON.stringify(merged, null, 2), 'utf8');
 
     return results;
   }
 
   parseTags() {
-    const looseStartRe = /<!--\s*npu\s*=\s*"([^"]+)"\s+(id\d+)\s*-->/;
+    // 统一正则：一次扫描同时捕获 start 和 end 两类标签
+    // 分支1: npu="..." idText → 捕获 npu 值 (group 1) 和 id 文本 (group 2)
+    // 分支2: end idText       → 捕获 id 文本 (group 3)
+    // 使用 matchAll 保证一行内多个标签都能按出现顺序入栈，解决"一行只检查一对标签"的问题
+    const tagRe = /<!--\s*(?:npu\s*=\s*"([^"]+)"\s+(\S+)|end\s+(\S+))\s*-->/g;
     const strictStartRe = /<!-- npu="([^"]+)" (id\d+) -->/;
-    const looseEndRe = /<!--\s*end\s+(id\d+)\s*-->/;
     const strictEndRe = /<!-- end (id\d+) -->/;
-    const broadStartRe = /<!--\s*npu\s*=\s*"([^"]+)"\s+(\S+)\s*-->/;
-    const broadEndRe = /<!--\s*end\s+(\S+)\s*-->/;
+    const idFormatRe = /^id\d+$/;
+    // 位置标签：先按整体块匹配捕获每一个，再用严格正则校验内部格式
+    const refBlockRe = /<!--\s*@ref:[^\n]*?-->/g;
+    const refStrictRe = /^<!--\s*@ref:\s*(\S+?)(\/[^\s#]*)#(\S+?) -->$/;
 
     this.lines.forEach((line, lineNum) => {
-      const startMatch = line.match(looseStartRe);
-      const endMatch = line.match(looseEndRe);
+      // 1. 扫描本行所有 start/end 标签
+      //    matchAll 保证一行内多个标签都能被捕获，且按 m.index 升序保留行内真实顺序
+      for (const m of line.matchAll(tagRe)) {
+        const raw = m[0];
 
-      if (startMatch) {
-        this.tags.push({
-          type: 'start',
-          id: startMatch[2],
-          npu: startMatch[1],
-          line: lineNum + 1,
-          content: line.trim()
-        });
-        if (!strictStartRe.test(line)) {
-          this.errors.push({
-            type: 'invalid_spacing',
-            message: `芯片标签格式错误：开始标记间距不符合规范，标签 "${line.trim()}" 间距不正确，正确格式为 <!-- npu="${startMatch[1]}" ${startMatch[2]} -->`,
-            line: lineNum + 1
+        if (m[1] !== undefined) {
+          // start 形式：npu="..." idText
+          const npu = m[1];
+          const idText = m[2];
+          if (!idFormatRe.test(idText)) {
+            this.errors.push({
+              type: 'invalid_id_format',
+              message: `芯片标签格式错误：开始标记ID格式不正确，ID应为id+数字格式`,
+              line: lineNum + 1
+            });
+            continue;
+          }
+          this.tags.push({
+            type: 'start',
+            id: idText,
+            npu,
+            line: lineNum + 1,
+            content: raw
           });
-        }
-      } else {
-        const broadStartMatch = line.match(broadStartRe);
-        if (broadStartMatch) {
-          this.errors.push({
-            type: 'invalid_id_format',
-            message: `芯片标签格式错误：开始标记ID格式不正确，ID应为id+数字格式`,
-            line: lineNum + 1
+          if (!strictStartRe.test(raw)) {
+            this.errors.push({
+              type: 'invalid_spacing',
+              message: `芯片标签格式错误：开始标记间距不符合规范，标签 "${raw}" 间距不正确，正确格式为 <!-- npu="${npu}" ${idText} -->`,
+              line: lineNum + 1
+            });
+          }
+        } else {
+          // end 形式：end idText
+          const idText = m[3];
+          if (!idFormatRe.test(idText)) {
+            this.errors.push({
+              type: 'invalid_id_format',
+              message: `芯片标签格式错误：结束标记ID格式不正确，ID应为id+数字格式`,
+              line: lineNum + 1
+            });
+            continue;
+          }
+          this.tags.push({
+            type: 'end',
+            id: idText,
+            line: lineNum + 1,
+            content: raw
           });
+          if (!strictEndRe.test(raw)) {
+            this.errors.push({
+              type: 'invalid_end_spacing',
+              message: `芯片标签格式错误：结束标记间距不符合规范，标签 "${raw}" 间距不正确，正确格式为 <!-- end ${idText} -->`,
+              line: lineNum + 1
+            });
+          }
         }
       }
 
-      if (endMatch) {
-        this.tags.push({
-          type: 'end',
-          id: endMatch[1],
-          line: lineNum + 1,
-          content: line.trim()
-        });
-        if (!strictEndRe.test(line)) {
-          this.errors.push({
-            type: 'invalid_end_spacing',
-            message: `芯片标签格式错误：结束标记间距不符合规范，标签 "${line.trim()}" 间距不正确，正确格式为 <!-- end ${endMatch[1]} -->`,
-            line: lineNum + 1
-          });
-        }
-      } else {
-        const broadEndMatch = line.match(broadEndRe);
-        if (broadEndMatch) {
-          this.errors.push({
-            type: 'invalid_id_format',
-            message: `芯片标签格式错误：结束标记ID格式不正确，ID应为id+数字格式`,
-            line: lineNum + 1
-          });
-        }
-      }
-
-      const refMatch = line.match(/<!--\s*@ref:/);
-      if (refMatch) {
-        const strictMatch = line.match(/<!--\s*@ref:\s*(\S+?)(\/[^\s#]*)#(\S+?) -->/);
+      // 2. 位置标签：同样支持一行内多个 @ref 标签
+      for (const m of line.matchAll(refBlockRe)) {
+        const raw = m[0];
+        const strictMatch = raw.match(refStrictRe);
         this.positionTags.push({
           line: lineNum + 1,
-          content: line.trim(),
+          content: raw,
           extracted: !!strictMatch,
           repoName: strictMatch ? strictMatch[1] : null,
           refPath: strictMatch ? strictMatch[2] : null,
@@ -448,7 +482,7 @@ class TagChecker {
 
       return {
         rule_group: '通用规则',
-        rule_item: 'StaticCheck_compliance',
+        rule_item: 'compliance-check',
         rule_type: '规范性',
         rule_name: error.ruleName || '芯片标签的合法性检查',
         snippet: lineContent.trim(),
@@ -488,7 +522,7 @@ class TagChecker {
       console.log('');
     });
 
-    const resultFile = path.join(this.outputPath, 'tag_check_result.json');
+    const resultFile = this.totalJsonPath;
     console.log(`检查结果已保存到: ${resultFile}`);
   }
 }
@@ -497,15 +531,15 @@ function main() {
   const args = process.argv.slice(2);
 
   if (args.length < 3) {
-    console.log('使用方法: node tag_checker.js <markdown文件/文件夹路径> <输出结果文件夹路径> <仓名>');
-    console.log('示例: node tag_checker.js ./markdown ./output my-repo');
+    console.log('使用方法: node tag_checker.js <markdown文件/文件夹路径> <检查结果总JSON文件绝对路径> <仓名>');
+    console.log('示例: node tag_checker.js ./markdown ./output/total_result.json my-repo');
     process.exit(1);
   }
 
   const mdPath = args[0];
-  const outputPath = args[1];
+  const totalJsonPath = args[1];
   const repoName = args[2];
-  const configPath = path.join(__dirname, 'npus.json');
+  const configPath = path.join(__dirname, '..', 'references', 'npus.json');
 
   if (!fs.existsSync(mdPath)) {
     console.log(`错误: 路径 ${mdPath} 不存在`);
@@ -517,11 +551,13 @@ function main() {
     process.exit(1);
   }
 
-  if (!fs.existsSync(outputPath)) {
-    fs.mkdirSync(outputPath, { recursive: true });
+  // 确保总JSON文件的父目录存在
+  const parentDir = path.dirname(path.resolve(totalJsonPath));
+  if (!fs.existsSync(parentDir)) {
+    fs.mkdirSync(parentDir, { recursive: true });
   }
 
-  const checker = new TagChecker(configPath, mdPath, outputPath, repoName);
+  const checker = new TagChecker(configPath, mdPath, totalJsonPath, repoName);
   checker.checkFile();
   checker.printReport();
 

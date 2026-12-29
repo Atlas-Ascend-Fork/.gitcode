@@ -241,8 +241,9 @@ def compliance(code_dir, script_dir, repo_name, check_md_lst):
         if os.path.exists(tag_check_result_json):
             os.remove(tag_check_result_json)
         # node tag_checker.js <markdown文件/文件夹路径> <输出结果文件夹路径> <仓名>
-        cmd = ["node", tag_check_js, os.path.join(code_dir, mdfile), code_dir, repo_name]
-        subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+        cmd = ["node", tag_check_js, os.path.join(code_dir, mdfile), tag_check_result_json, repo_name]
+        ss = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+        print("compliance stderr: ", ss.stderr)
         if os.path.exists(tag_check_result_json):
             tmp_data = []
             with open(tag_check_result_json, "r", encoding="utf-8") as fr:
