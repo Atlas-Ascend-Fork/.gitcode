@@ -1,11 +1,13 @@
 # CANN 项目 Issue 与 PR 模板
 
+简体中文 | [English](./README_en.md)
+
 本仓库包含适配 CANN 项目标准的 Issue 和 Pull Request 模板，以及供
 GitCode CI 流水线复用的 [Actions](actions/README.md)。
 
 ## 目录结构
 
-```
+```text
 .gitcode/
 ├── ISSUE_TEMPLATE/
 │   ├── bug-report.yml        # 缺陷反馈模板
@@ -27,12 +29,14 @@ actions/                              # 可复用的 CI Actions，详见 actions
 ### 1. 环境信息标准化
 
 缺陷反馈模板提示提供完整的昇腾环境信息：
+
 - 昇腾硬件型号（Ascend 910B/310P 等）
 - CANN 版本
 
 ### 2. 功能分类体系
 
 针对昇腾 AI 生态的功能分类：
+
 - 算子功能
 - 通信功能
 - 图编译
@@ -43,6 +47,7 @@ actions/                              # 可复用的 CI Actions，详见 actions
 ### 3. 测试规范
 
 CANN 项目的测试要求：
+
 - 单元测试
 - 集成测试
 - 冒烟测试
