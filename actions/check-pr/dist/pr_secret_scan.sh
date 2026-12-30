@@ -38,7 +38,7 @@ fi
 PR_URL="https://gitcode.com/${ORG}/${REPO}/pull/${PR}"
 case "$REPO" in
     runtime|hixl|oam-tools)
-        CONTENT="使用 pr-secret-review skill 检查PR ${PR_URL} 是否存在泄密，并使用 log-common-review skill 检查该 PR 的日志规范性，检查存在问题后发表文件级评论。"
+        CONTENT="使用 pr-secret-review skill 检查PR ${PR_URL} 是否存在泄密，并使用 log-common-review skill 审查 CANN 代码提交的 unified diff 或 patch，识别新增或修改的运行时日志，按 CANN 日志规范输出发表文件级评论，但不重复评论同一文件的相同问题。"
         ;;
     *)
         CONTENT="使用 pr-secret-review skill 检查PR ${PR_URL} 是否存在泄密，检查存在泄密后发表行内评论，但不重复评论相同行的相同问题。"

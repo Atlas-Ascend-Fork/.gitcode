@@ -307,3 +307,7 @@ cannbot-dsl:
 ops-blas:
   'master':
     - experimental
+
+cann-recipes-docs:
+  'master':
+    - skill
